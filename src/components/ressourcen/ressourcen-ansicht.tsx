@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Ressourcen › Planung (Leo 26.11.2026, Seite /vertrieb): das Stammteam je
+ * Ressourcen (Leo 26.11.2026, Seite /ressourcen): das Stammteam je
  * Haus auf einen Blick — wer ist grundsätzlich wo Geschäftsleitung,
  * Betriebsleitung oder Personal, wo ist eine Stelle offen, wo steht erst eine
  * fiktive Person. Darstellung: ressourcen-brett.tsx.
@@ -33,7 +33,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { istFunktion, type Funktion } from "@/lib/ressourcen/funktionen";
 import { TOAST } from "@/lib/messages";
 import { PORTAL_ROLLEN_IN } from "@/lib/roles";
-import { RessourcenBrett, stand, type Belegt, type BrettFahrt, type BrettPerson } from "@/components/vertrieb/ressourcen-brett";
+import { RessourcenBrett, stand, type Belegt, type BrettFahrt, type BrettPerson } from "@/components/ressourcen/ressourcen-brett";
 
 type Ort = {
   id: string;

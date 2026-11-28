@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Skeleton der Seite «Ressourcen» (§7): Titel, Reiter-Zeile und — wie der
- *  Standard-Reiter «Karte» — Kennzahlen, Suche, Karten der Häuser. */
+/** Vertriebs-Skeleton (§7): Titel, Reiter-Zeile und — wie der Standard-
+ *  Reiter «Heute» — Aufgaben links, Termine und Antworten rechts. */
 export default function Loading() {
   return (
     <div className="flex flex-col gap-3">
@@ -11,12 +11,13 @@ export default function Loading() {
         <Skeleton className="h-6 w-24" />
         <Skeleton className="h-6 w-28" />
         <Skeleton className="h-6 w-28" />
-        <Skeleton className="h-6 w-28" />
       </div>
-      <Skeleton className="h-12 w-full" />
-      <Skeleton className="h-9 w-80" />
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
-        {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-64 rounded-xl" />)}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
+        <Skeleton className="h-[320px] rounded-xl" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-[200px] rounded-xl" />
+          <Skeleton className="h-[120px] rounded-xl" />
+        </div>
       </div>
     </div>
   );

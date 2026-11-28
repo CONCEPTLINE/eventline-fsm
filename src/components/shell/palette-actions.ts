@@ -248,7 +248,7 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   },
 
   // ─── Seiten mit eigener Zeile (Sidebar-Seiten kommen aus NAV_GROUPS) ──
-  { id: "vertrieb",   label: "Ressourcen", sublabel: "Planung je Haus und Vertrieb", href: "/vertrieb", icon: TrendingUp, keywords: ["ressourcen", "planung", "personal", "leitung", "vertrieb", "akquise", "raum", "räume", "erstmail", "anschreiben"], gate: "vertrieb:view" },
+  { id: "vertrieb",   label: "Vertrieb",   sublabel: "Häuser und Kampagnen", href: "/vertrieb", icon: TrendingUp, keywords: ["vertrieb", "pipeline", "akquise", "raum", "räume", "erstmail", "anschreiben"], gate: "vertrieb:view" },
 ];
 
 /** Unterzeile + Suchbegriffe je Sidebar-Seite (Label/Icon/Sichtbarkeit
@@ -261,6 +261,7 @@ const SEITEN_INFO: Record<string, { sublabel: string; keywords: string[] }> = {
   "/entwuerfe":     { sublabel: "Auftrags-Entwürfe", keywords: ["entwuerfe", "entwurf", "draft"] },
   "/auftraege":     { sublabel: "Alle Aufträge", keywords: ["auftraege", "auftrag suchen", "jobs", "einsaetze"] },
   "/projekte":      { sublabel: "Interne Projekte", keywords: ["projekte", "projekt", "intern"] },
+  "/ressourcen":    { sublabel: "Stammteam je Location planen", keywords: ["ressourcen", "planung", "personal", "leitung", "betriebsleitung", "offene stelle"] },
   "/kunden":        { sublabel: "Kundenverzeichnis", keywords: ["kunden", "kunde", "kundenliste", "datenbank"] },
   "/locations":     { sublabel: "Verwaltungen und Räume (Verrechnungssätze in der Verwaltung)", keywords: ["location", "standorte", "standort", "verwaltung", "raeume", "raum", "verrechnungssatz", "verrechnungssaetze", "stundensatz", "pikett"] },
   "/lieferanten":   { sublabel: "Catering, Technik, AV", keywords: ["lieferanten", "lieferant", "catering", "technik firma", "datenbank"] },

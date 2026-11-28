@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * /vertrieb — heisst im UI seit 26.11.2026 «Ressourcen» (Leo); Pfad, Recht
- * und alle Vertriebs-Reiter bleiben. Erster Reiter und Standard ist die
- * Planung (Planungsbrett: Stammteam je Haus). Vertrieb neu (Leo 09.11.2026, Entwurf «A» im FSM-Design):
+ * /vertrieb — Vertrieb neu (Leo 09.11.2026, Entwurf «A» im FSM-Design).
+ * Seit 28.11.2026 ohne Sidebar-Eintrag (dort steht «Ressourcen», /ressourcen);
+ * erreichbar über die Suche und über Links aus Kalender und Büro-Bildschirm:
  *   Heute       — was heute zu tun ist (Wochenpaket freigeben, fällige
  *                 Schritte der Häuser, offene Antworten/Anrufe der Kampagnen)
  *   Pipeline    — alle Häuser nach Stufe (Liste/Tafel); über «Liste» oben
@@ -12,22 +12,20 @@
  *   Haus-Profil — ein Haus: Stufe, Anruf erfassen, Bedarf, Kontakt,
  *                 Unterlagen, Verlauf
  *   Auswertung  — Kennzahlen, Prüftermine, Takt pro Woche, Gebiete, Rücklauf
- *   Planung     — Planungsbrett: je Haus Geschäftsleitung, Betriebsleitung
- *                 und Personal, fiktives Personal, offene Stellen (26.11.2026)
  * Ersetzt die frühere «Übersicht» und den Reiter «Räume» (die Räume sind
  * jetzt die Häuser, Tabelle vertrieb_raeume, Migration 387).
  * Wer: vertrieb:view (lesen) / vertrieb:edit (ändern, freigeben). Laptop-Seite.
  *
- * Zustand in der URL (§10): ?tab=ressourcen|heute|pipeline|haus|auswertung, ?id=<haus>
+ * Zustand in der URL (§10): ?tab=heute|pipeline|haus|auswertung, ?id=<haus>
  * (Haus-Profil, auch Kalender-/Suche-Link), ?paket=KW46 (Freigabe), dazu die
  * Filter der Pipeline. Alte Links (?tab=raeume, ?tab=<kampagne-id>,
  * ?tab=uebersicht) werden umgeleitet.
  */
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { BarChart3, Building2, LayoutGrid, ListChecks, Target } from "lucide-react";
+import { BarChart3, Building2, ListChecks, Target } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { todayLocalIso } from "@/lib/swiss-time";
 import { TabsNav } from "@/components/ui/tabs-nav";
@@ -38,11 +36,10 @@ import { FreigabeAnsicht } from "@/components/vertrieb/freigabe-ansicht";
 import { PipelineAnsicht } from "@/components/vertrieb/pipeline-ansicht";
 import { HausProfil } from "@/components/vertrieb/haus-profil";
 import { AuswertungAnsicht } from "@/components/vertrieb/auswertung-ansicht";
-import { RessourcenAnsicht } from "@/components/vertrieb/ressourcen-ansicht";
 import type { VertriebKampagne } from "@/types/vertrieb";
 
-type Tab = "heute" | "pipeline" | "haus" | "auswertung" | "ressourcen";
-const TABS: Tab[] = ["ressourcen", "heute", "pipeline", "haus", "auswertung"];
+type Tab = "heute" | "pipeline" | "haus" | "auswertung";
+const TABS: Tab[] = ["heute", "pipeline", "haus", "auswertung"];
 const TAB_SPEICHER = "vertrieb-tab";
 /** Parameter, die nur innerhalb eines Reiters gelten — beim Wechsel weg. */
 const REITER_PARAMETER = ["paket", "k", "status", "gruppe", "q"];
@@ -55,18 +52,22 @@ function startTab(sp: URLSearchParams): { tab: Tab; liste: string | null } {
   // Alte Kampagnen-Links: ?tab=<kampagne-id> → Pipeline mit dieser Liste.
   if (t) return { tab: "pipeline", liste: t };
   if (sp.get("id")) return { tab: "haus", liste: null };
-  if (typeof window === "undefined") return { tab: "ressourcen", liste: null };
+  if (typeof window === "undefined") return { tab: "heute", liste: null };
   try {
     const s = localStorage.getItem(TAB_SPEICHER);
-    return { tab: s && (TABS as string[]).includes(s) ? (s as Tab) : "ressourcen", liste: null };
+    return { tab: s && (TABS as string[]).includes(s) ? (s as Tab) : "heute", liste: null };
   } catch {
-    return { tab: "ressourcen", liste: null };
+    return { tab: "heute", liste: null };
   }
 }
 
 export default function VertriebPage() {
-  useBreadcrumbs([{ label: "Ressourcen" }]);
+  useBreadcrumbs([{ label: "Vertrieb" }]);
   const searchParams = useSearchParams();
+  const router = useRouter();
+  // Links aus den Tagen, als die Planung hier ein Reiter war (26.–28.11.2026).
+  const alterPlanungsLink = searchParams.get("tab") === "ressourcen";
+  useEffect(() => { if (alterPlanungsLink) router.replace("/ressourcen"); }, [alterPlanungsLink, router]);
   const [start] = useState(() => startTab(new URLSearchParams(searchParams.toString())));
   const [tab, setTab] = useState<Tab>(start.tab);
   const [liste, setListe] = useState<string>(() => start.liste ?? searchParams.get("liste") ?? "haeuser");
@@ -134,7 +135,6 @@ export default function VertriebPage() {
   const heuteBadge = offenePakete.size + faelligHaeuser + (daten.uebersicht?.achtung.antworten_offen ? 1 : 0) + (daten.uebersicht?.achtung.anrufen ? 1 : 0);
 
   const tabs = [
-    { key: "ressourcen", label: "Planung", icon: <LayoutGrid className="h-4 w-4" /> },
     { key: "heute", label: "Heute", icon: <ListChecks className="h-4 w-4" />, badge: heuteBadge || undefined },
     { key: "pipeline", label: "Pipeline", icon: <Building2 className="h-4 w-4" /> },
     { key: "haus", label: "Haus-Profil", icon: <Target className="h-4 w-4" /> },
@@ -143,8 +143,8 @@ export default function VertriebPage() {
 
   return (
     <div className="page-enter flex flex-col gap-3">
-      <h1 className="shrink-0 text-2xl font-bold tracking-tight">Ressourcen</h1>
-      <TabsNav tabs={tabs} active={tab} onChange={(k) => wechsle(k as Tab)} className="shrink-0" ariaLabel="Ressourcen" />
+      <h1 className="shrink-0 text-2xl font-bold tracking-tight">Vertrieb</h1>
+      <TabsNav tabs={tabs} active={tab} onChange={(k) => wechsle(k as Tab)} className="shrink-0" ariaLabel="Vertrieb" />
       {daten.migrationFehlt && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
           Die Häuser-Tabellen sind noch nicht eingerichtet (Migration 387). Bis dahin bleiben Häuser, Verlauf und Wochenpaket leer.
@@ -200,7 +200,6 @@ export default function VertriebPage() {
           uebersicht={daten.uebersicht}
         />
       )}
-      {tab === "ressourcen" && <RessourcenAnsicht />}
     </div>
   );
 }
