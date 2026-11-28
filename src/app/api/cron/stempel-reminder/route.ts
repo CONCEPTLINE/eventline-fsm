@@ -20,6 +20,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { logError } from "@/lib/log";
 import { notifyStempelReminderPerEntry } from "@/lib/notification-service";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt in der Server-Config" }, { status: 503 });
   }
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

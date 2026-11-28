@@ -51,6 +51,7 @@ import { loadCompanySettings, formatMailFooter } from "@/lib/company-settings";
 import { recipientsWithPermission } from "@/lib/notification-recipients";
 import { sendMailBatch, mailRahmen, isMailConfigured, mailErrorMessage } from "@/lib/mail";
 import { logError } from "@/lib/log";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 const ACTIVE_STATUSES_EXCLUDED = ["abgeschlossen", "storniert", "entwurf", "anfrage"];
 
@@ -108,8 +109,7 @@ export async function GET(request: Request) {
       { status: 503 },
     );
   }
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

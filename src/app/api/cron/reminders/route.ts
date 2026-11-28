@@ -5,6 +5,7 @@ import { localDateIso, todayLocalIso } from "@/lib/swiss-time";
 import { notifyTodoOverdue } from "@/lib/notification-service";
 import { loadCompanySettings, formatMailFooter } from "@/lib/company-settings";
 import { sendMailBatch, mailRahmen, isMailConfigured, escapeHtml } from "@/lib/mail";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export async function GET(request: Request) {
   // Cron-Secret HARD-PFLICHT — wenn die ENV-Var fehlt, ist der Endpoint
@@ -16,8 +17,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt in der Server-Config" }, { status: 503 });
   }
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

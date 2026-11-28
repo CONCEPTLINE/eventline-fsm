@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/log";
+import { requireInternal } from "@/lib/api-auth";
 
 // POST /api/time-off — Mitarbeiter meldet eine Abwesenheit (wartet auf Freigabe).
 // Body: { start_date, end_date, type, note? }
@@ -18,6 +19,9 @@ const ALLOWED_TYPES = new Set(["ferien", "kompensation", "frei", "militaer"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function POST(request: NextRequest) {
+  // Nur interne Konten (keine Partner-/Lieferanten-Portale).
+  const intern = await requireInternal();
+  if (intern.error) return intern.error;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

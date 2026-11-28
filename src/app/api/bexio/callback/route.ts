@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { exchangeCodeForTokens, saveConnection } from "@/lib/bexio";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/log";
+import { requireAdmin } from "@/lib/api-auth";
 
 // OAuth-Callback. Bexio leitet den User mit ?code=...&state=... hierher zurueck.
 // Wir vergleichen state mit dem Cookie (CSRF-Schutz), tauschen den Code gegen
 // Tokens und speichern sie. Danach Redirect zurueck zu /einstellungen?bexio=connected.
 export async function GET(request: NextRequest) {
+  // Nur ein angemeldeter Admin schliesst die Verbindung ab (zusaetzlich zum state-Cookie).
+  const auth = await requireAdmin();
+  if (auth.error) return auth.error;
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
   const error = request.nextUrl.searchParams.get("error");

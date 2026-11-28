@@ -24,6 +24,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getConnection, hasOfferScope, listRecentOffers, getOfferPdf } from "@/lib/bexio";
 import { ENTITY_PREFIX } from "@/lib/nummern-format";
 import { logError } from "@/lib/log";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export const maxDuration = 300;
 
@@ -31,8 +32,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt in der Server-Config" }, { status: 503 });
   }
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

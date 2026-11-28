@@ -16,6 +16,7 @@ import { logError } from "@/lib/log";
 import { todayLocalIso } from "@/lib/swiss-time";
 import { arztzeugnisseNachUebergabeLoeschen, krankTagesabschluss } from "@/lib/krank-server";
 import { notifyArztzeugnisErinnerung } from "@/lib/notification-service";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt" }, { status: 503 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

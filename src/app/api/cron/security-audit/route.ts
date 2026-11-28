@@ -4,6 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { runSecurityAudit } from "@/lib/security-audit";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt" }, { status: 503 });
   }
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const res = await runSecurityAudit("cron");

@@ -176,6 +176,9 @@ export async function createAuthUser(opts: {
       password: tempPassword,
       email_confirm: true,
       user_metadata: { full_name: fullName, role },
+      // Massgeblich fuer den Trigger handle_new_user (Migration 398): nur der
+      // Server kann app_metadata setzen.
+      app_metadata: { role },
     }),
   });
 

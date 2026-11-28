@@ -16,6 +16,7 @@ import { getConnection, hasFinanzScopes } from "@/lib/bexio";
 import { finanzenSyncAusfuehren, SyncLaeuftFehler } from "@/lib/finanzen/spiegel";
 import type { SyncCronAntwort } from "@/lib/finanzen/types";
 import { logError } from "@/lib/log";
+import { istCronAufruf } from "@/lib/geheimnis";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -24,8 +25,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: "CRON_SECRET fehlt in der Server-Config" }, { status: 503 });
   }
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!istCronAufruf(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
