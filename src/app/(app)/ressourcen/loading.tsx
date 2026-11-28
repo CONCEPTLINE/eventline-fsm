@@ -1,10 +1,14 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Skeleton der Seite «Ressourcen» (§7): Titel, Kennzahlen, Suche, Karten der Häuser. */
+/** Skeleton der Seite «Ressourcen» (§7): Titel, Reiter, Kennzahlen, Suche, Karten der Häuser. */
 export default function Loading() {
   return (
     <div className="flex flex-col gap-3">
       <Skeleton className="h-8 w-40" />
+      <div className="flex gap-2 border-b pb-2">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-6 w-36" />
+      </div>
       <Skeleton className="h-12 w-full" />
       <Skeleton className="h-9 w-80" />
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
