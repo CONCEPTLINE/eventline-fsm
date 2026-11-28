@@ -18,6 +18,9 @@
  * in «Gesamtes Personal» ziehen. Eine Person kann in mehreren Häusern stehen.
  * Gespeichert wird sofort über die Handler der Ansicht (locations:edit).
  *
+ * Inaktive Konten stehen nicht mehr zur Auswahl; sind sie noch eingeteilt,
+ * erscheinen sie mit «(inaktiv)», damit man sie entfernen kann.
+ *
  * `erweitert` = Migration 392 eingespielt. Ohne sie gibt es nur «Personal»
  * mit echten Personen.
  */
@@ -29,8 +32,8 @@ import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { FUNKTIONEN, FUNKTION_LABEL, type Funktion } from "@/lib/ressourcen/funktionen";
 
 export type Belegt = { art: "person" | "fiktiv" | "offen"; id: string; funktion: Funktion };
-export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null; vorgemerkt: boolean };
-export type BrettPerson = { id: string; name: string };
+export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null };
+export type BrettPerson = { id: string; name: string; inaktiv?: boolean };
 export type BrettFahrt = { minuten: number; km: number };
 
 const ZAHL = new Intl.NumberFormat("de-CH");
@@ -46,11 +49,15 @@ function dauer(minuten: number): string {
   return m ? `${h} Std. ${m} Min.` : `${h} Std.`;
 }
 
-/** Stand eines Hauses: rot = Lücke, gelb = fiktiv besetzt, beides null = besetzt. */
-export function stand(belegt: readonly Belegt[]): { rot: string | null; gelb: string | null } {
+/**
+ * Stand eines Hauses: rot = Lücke, gelb = fiktiv besetzt, beides null = besetzt.
+ * Inaktive Konten (`inaktiv`) zählen nicht als Besetzung.
+ */
+export function stand(belegt: readonly Belegt[], inaktiv?: ReadonlySet<string>): { rot: string | null; gelb: string | null } {
   const offen = belegt.filter((b) => b.art === "offen").length;
   const fiktiv = belegt.filter((b) => b.art === "fiktiv").length;
-  const besetzt = belegt.length - offen;
+  const echte = belegt.filter((b) => b.art === "person" && !inaktiv?.has(b.id)).length;
+  const besetzt = echte + fiktiv;
   const rot = offen > 0
     ? `${offen} offene ${offen === 1 ? "Stelle" : "Stellen"}`
     : besetzt === 0 ? "Niemand eingeteilt" : besetzt < 2 ? "Keine Stellvertretung" : null;
@@ -112,8 +119,6 @@ export function RessourcenBrett({
   anlaesse,
   fahrten,
   darfBearbeiten,
-  darfAnlegen,
-  legtAn,
   erweitert,
   onPerson,
   onFiktiv,
@@ -121,7 +126,6 @@ export function RessourcenBrett({
   onOffenWeg,
   onFiktivNeu,
   onFiktivLoeschen,
-  onAnlegen,
 }: {
   /** Gezeigte Häuser (nach Suche/Filter). */
   haeuser: BrettHaus[];
@@ -135,8 +139,6 @@ export function RessourcenBrett({
   anlaesse: Map<string, number> | null;
   fahrten: Map<string, BrettFahrt>;
   darfBearbeiten: boolean;
-  darfAnlegen: boolean;
-  legtAn: boolean;
   erweitert: boolean;
   /** Alle Handler: true = gespeichert. funktion null = aus dem Haus nehmen. */
   onPerson: (locationId: string, profileId: string, funktion: Funktion | null) => Promise<boolean>;
@@ -145,7 +147,6 @@ export function RessourcenBrett({
   onOffenWeg: (locationId: string, stelleId: string) => Promise<boolean>;
   onFiktivNeu: (name: string) => Promise<boolean>;
   onFiktivLoeschen: (id: string) => Promise<boolean>;
-  onAnlegen: (hausId: string) => void;
 }) {
   const [zug, setZug] = useState<Zug | null>(null);
   /** Abschnitt, über dem gerade gezogen wird: "<haus>:<funktion>" oder "pool". */
@@ -159,7 +160,9 @@ export function RessourcenBrett({
     try { return typeof window !== "undefined" && localStorage.getItem("ressourcen-personal-liste") === "1"; } catch { return false; }
   });
 
-  const nameVon = new Map([...personen, ...fiktive].map((p) => [p.id, p.name]));
+  const nameVon = new Map([...personen, ...fiktive].map((p) => [p.id, p.inaktiv ? `${p.name} (inaktiv)` : p.name]));
+  const aktive = personen.filter((p) => !p.inaktiv);
+  const inaktiv = new Set(personen.filter((p) => p.inaktiv).map((p) => p.id));
   const funktionen: readonly Funktion[] = erweitert ? FUNKTIONEN : ["personal"];
 
   async function mit(feld: string, tun: () => Promise<unknown>) {
@@ -175,7 +178,7 @@ export function RessourcenBrett({
     setUeber(null);
     const z = zug;
     setZug(null);
-    if (!z || !darfBearbeiten || haus.vorgemerkt) return;
+    if (!z || !darfBearbeiten) return;
     const schonDort = (belegung.get(haus.id) ?? []).find((x) => x.art === z.art && x.id === z.id);
     if (schonDort?.funktion === funktion && z.von === haus.id) return;
     await mit(`${haus.id}:${funktion}`, async () => {
@@ -222,7 +225,7 @@ export function RessourcenBrett({
     const imHaus = (art: "person" | "fiktiv", id: string) => alle.some((x) => x.art === art && x.id === id && x.funktion === funktion);
     const auswahl = [
       ...(erweitert ? [{ id: "offen", label: "Offene Stelle", sub: "niemand vorgesehen" }] : []),
-      ...personen.filter((p) => !imHaus("person", p.id)).map((p) => ({ id: `p:${p.id}`, label: p.name })),
+      ...aktive.filter((p) => !imHaus("person", p.id)).map((p) => ({ id: `p:${p.id}`, label: p.name })),
       ...fiktive.filter((p) => !imHaus("fiktiv", p.id)).map((p) => ({ id: `f:${p.id}`, label: p.name, sub: "fiktiv" })),
     ];
     const annehmbar = !!zug && darfBearbeiten;
@@ -384,7 +387,7 @@ export function RessourcenBrett({
   const poolZiel = ueber === "pool" && !!zug?.von && darfBearbeiten;
   const nachAnzahl = (art: "person" | "fiktiv") => (a: BrettPerson, b: BrettPerson) =>
     einsaetze(art, a.id).length - einsaetze(art, b.id).length || a.name.localeCompare(b.name, "de-CH");
-  const personenSortiert = [...personen].sort(nachAnzahl("person"));
+  const personenSortiert = [...aktive].sort(nachAnzahl("person"));
   const fiktiveSortiert = [...fiktive].sort(nachAnzahl("fiktiv"));
 
   return (
@@ -392,9 +395,9 @@ export function RessourcenBrett({
       {/* Häuser */}
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
         {haeuser.map((h) => {
-          const s = h.vorgemerkt ? { rot: null, gelb: null } : stand(belegung.get(h.id) ?? []);
+          const s = stand(belegung.get(h.id) ?? [], inaktiv);
           const f = fahrten.get(h.id);
-          const tage = h.vorgemerkt ? null : anlaesse === null ? "…" : String(anlaesse.get(h.id) ?? 0);
+          const tage = anlaesse === null ? "…" : String(anlaesse.get(h.id) ?? 0);
           const kopf = (
             <>
               <span className="text-[0.9375rem] font-semibold leading-tight">{h.name}</span>
@@ -402,7 +405,7 @@ export function RessourcenBrett({
                 {[h.ort, f ? `${dauer(f.minuten)} ab Büro` : null].filter(Boolean).join(" · ") || "Ort nicht erfasst"}
               </span>
               <span className="mt-1 flex gap-3 text-xs text-muted-foreground">
-                {tage !== null && <span><span className="text-sm font-semibold text-foreground">{tage}</span> Anlässe</span>}
+                <span><span className="text-sm font-semibold text-foreground">{tage}</span> Anlässe</span>
                 {h.capacity ? <span><span className="text-sm font-semibold text-foreground">{ZAHL.format(h.capacity)}</span> Plätze</span> : null}
               </span>
             </>
@@ -411,28 +414,22 @@ export function RessourcenBrett({
             <div
               key={h.id}
               className="flex flex-col overflow-hidden rounded-xl bg-card"
-              style={{ border: `2px ${h.vorgemerkt ? "dashed" : "solid"} ${RAND}` }}
+              style={{ border: `2px solid ${RAND}` }}
             >
-              {h.vorgemerkt ? (
-                <div className="flex flex-col gap-0.5 px-3 py-2.5">{kopf}</div>
-              ) : (
-                <PrefetchLink
-                  href={`/standorte/${h.id}`}
-                  data-tooltip="Location öffnen"
-                  className="row-hover flex flex-col gap-0.5 px-3 py-2.5 [--row-hover-radius:0] [--row-hover-x:0rem]"
-                >
-                  {kopf}
-                </PrefetchLink>
-              )}
+              <PrefetchLink
+                href={`/standorte/${h.id}`}
+                data-tooltip="Location öffnen"
+                className="row-hover flex flex-col gap-0.5 px-3 py-2.5 [--row-hover-radius:0] [--row-hover-x:0rem]"
+              >
+                {kopf}
+              </PrefetchLink>
 
               {/* Stand */}
               <div
                 className="flex items-center justify-between gap-2 px-3 py-1 text-xs font-semibold"
                 style={{ borderTop: `1px solid ${RAND}`, background: s.rot ? "rgba(220, 38, 38, 0.08)" : s.gelb ? "rgba(245, 158, 11, 0.12)" : undefined }}
               >
-                {h.vorgemerkt ? (
-                  <span className="font-normal text-muted-foreground">Noch nicht angelegt</span>
-                ) : s.rot ? (
+                {s.rot ? (
                   <span style={{ color: ROT }}>{s.rot}</span>
                 ) : s.gelb ? (
                   <span>Besetzt, davon fiktiv</span>
@@ -442,19 +439,7 @@ export function RessourcenBrett({
                 {s.gelb && <span className="font-normal">{s.gelb}</span>}
               </div>
 
-              {h.vorgemerkt ? (
-                <div className="flex flex-1 flex-col items-start gap-2 px-3 py-2.5" style={{ borderTop: `1px solid ${RAND}` }}>
-                  <p className="text-xs text-muted-foreground">Zuteilen geht, sobald das Haus als Location angelegt ist.</p>
-                  {darfAnlegen && (
-                    <button type="button" className="kasten kasten-red" disabled={legtAn} onClick={() => onAnlegen(h.id)}>
-                      {legtAn ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                      Anlegen
-                    </button>
-                  )}
-                </div>
-              ) : (
-                funktionen.map((fn) => abschnitt(h, fn))
-              )}
+              {funktionen.map((fn) => abschnitt(h, fn))}
             </div>
           );
         })}
@@ -473,7 +458,7 @@ export function RessourcenBrett({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
-            Gesamtes Personal <span className="font-normal text-muted-foreground">{personen.length}{fiktive.length > 0 ? ` + ${fiktive.length} fiktiv` : ""}</span>
+            Gesamtes Personal <span className="font-normal text-muted-foreground">{aktive.length}{fiktive.length > 0 ? ` + ${fiktive.length} fiktiv` : ""}</span>
             {speichert === "pool" && <Loader2 className="ml-2 inline h-3.5 w-3.5 animate-spin" aria-label="Speichert…" />}
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -510,7 +495,7 @@ export function RessourcenBrett({
           </table>
         ) : (
           <>
-            {personen.length === 0 ? (
+            {aktive.length === 0 ? (
               <p className="text-sm text-muted-foreground">Keine aktiven Mitarbeitenden gefunden.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">{personenSortiert.map((p) => poolChip("person", p))}</div>

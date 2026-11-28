@@ -99,7 +99,6 @@ export default function VertriebPage() {
     setze("id", tab === "haus" ? hausId : null);
     setze("paket", tab === "heute" ? paket : null);
     setze("liste", tab === "pipeline" && liste !== "haeuser" ? liste : null);
-    setze("ort", null); // alter Parameter der entfernten Karte
     window.history.replaceState({}, "", url.toString());
     try { localStorage.setItem(TAB_SPEICHER, tab); } catch { /* privat-Modus */ }
   }, [tab, hausId, paket, liste]);

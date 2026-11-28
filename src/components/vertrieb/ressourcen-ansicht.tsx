@@ -18,8 +18,7 @@
  *
  * `erweitert` = Migration 392 eingespielt (Funktionen, fiktives Personal,
  * offene Stellen). Ohne sie gibt es nur «Personal» mit echten Personen.
- * Vorgemerkte Häuser (src/lib/ressourcen/haeuser.ts) erscheinen gestrichelt,
- * bis sie als Location angelegt sind. Suche und Filter in localStorage (§10).
+ * Suche und Filter in localStorage (§10).
  * Laptop-Seite.
  */
 
@@ -31,7 +30,6 @@ import { usePermissions } from "@/lib/use-permissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
-import { fehlendeHaeuser, VORGEMERKT_PRAEFIX, type VorgemerktesHaus } from "@/lib/ressourcen/haeuser";
 import { istFunktion, type Funktion } from "@/lib/ressourcen/funktionen";
 import { TOAST } from "@/lib/messages";
 import { PORTAL_ROLLEN_IN } from "@/lib/roles";
@@ -46,8 +44,6 @@ type Ort = {
   capacity: number | null;
   latitude: number | null;
   longitude: number | null;
-  /** Gesetzt, wenn das Haus noch keine Location ist (nur vorgemerkt). */
-  vorgemerkt?: VorgemerktesHaus;
 };
 
 const ROT = "var(--status-red)";
@@ -71,7 +67,7 @@ function fehltNoch(e: { code?: string } | null): boolean {
 export function RessourcenAnsicht() {
   const [orte, setOrte] = useState<Ort[] | null>(null);
   /** Namen ALLER Locations (auch archivierte) — gegen doppeltes Anlegen. */
-  const [alleNamen, setAlleNamen] = useState<string[] | null>(null);
+  const [alleNamen, setAlleNamen] = useState<string[]>([]);
   const [belegung, setBelegung] = useState<Map<string, Belegt[]>>(new Map());
   /** Einteilung sicher geladen? Sonst kein Bearbeiten. */
   const [einteilungOk, setEinteilungOk] = useState(false);
@@ -109,7 +105,7 @@ export function RessourcenAnsicht() {
           .order("name"),
         supabase.from("standort_mitarbeiter").select("location_id, profile_id, funktion"),
         supabase.from("locations").select("name"),
-        supabase.from("profiles").select("id, full_name").not("role", "in", PORTAL_ROLLEN_IN).eq("is_active", true).order("full_name"),
+        supabase.from("profiles").select("id, full_name, is_active").not("role", "in", PORTAL_ROLLEN_IN).order("full_name"),
         supabase
           .from("jobs")
           .select("location_id")
@@ -136,9 +132,7 @@ export function RessourcenAnsicht() {
       if (voll && stellen.error) toast.error(`Planstellen laden fehlgeschlagen: ${stellen.error.message}`);
 
       setOrte((loc.data ?? []) as Ort[]);
-      // Namen unbekannt (Fehler) → keine vorgemerkten Häuser zeigen, sonst
-      // könnte ein vorhandenes Haus doppelt angelegt werden.
-      setAlleNamen(namen.error ? null : ((namen.data ?? []) as { name: string }[]).map((n) => n.name));
+      setAlleNamen(((namen.data ?? []) as { name: string }[]).map((n) => n.name));
 
       const m = new Map<string, Belegt[]>();
       const dazu = (ort: string, b: Belegt) => m.set(ort, [...(m.get(ort) ?? []), b]);
@@ -153,7 +147,8 @@ export function RessourcenAnsicht() {
       }
       setBelegung(m);
       setEinteilungOk(!ein.error && (!voll || !stellen.error));
-      setPersonen(((prof.data ?? []) as { id: string; full_name: string | null }[]).filter((x) => x.full_name?.trim()).map((x) => ({ id: x.id, name: x.full_name!.trim() })));
+      // Auch inaktive laden: wer noch eingeteilt ist, soll mit Namen erscheinen.
+      setPersonen(((prof.data ?? []) as { id: string; full_name: string | null; is_active: boolean | null }[]).filter((x) => x.full_name?.trim()).map((x) => ({ id: x.id, name: x.full_name!.trim(), inaktiv: x.is_active !== true })));
       setFiktive(voll ? ((fik.data ?? []) as BrettPerson[]) : []);
       const a = new Map<string, number>();
       for (const j of (jobs.data ?? []) as { location_id: string }[]) a.set(j.location_id, (a.get(j.location_id) ?? 0) + 1);
@@ -187,24 +182,12 @@ export function RessourcenAnsicht() {
     return () => { aktiv = false; };
   }, [orte, darfAendern]);
 
-  /** Locations plus vorgemerkte Häuser, die noch keine Location sind. */
+  /** Die sechs Häuser der ersten Skizze zuerst, weitere danach nach Name. */
   const alle = useMemo<Ort[] | null>(() => {
     if (orte === null) return null;
-    const vor: Ort[] = (alleNamen ? fehlendeHaeuser(alleNamen) : []).map((h) => ({
-      id: `${VORGEMERKT_PRAEFIX}${h.schluessel}`,
-      name: h.name,
-      address_street: h.address_street,
-      address_zip: h.address_zip,
-      address_city: h.address_city,
-      capacity: h.capacity,
-      latitude: h.latitude,
-      longitude: h.longitude,
-      vorgemerkt: h,
-    }));
-    // Die sechs Häuser der Skizze zuerst, weitere danach nach Name.
     const rang = (n: string) => { const i = REIHENFOLGE.findIndex((m) => n.toLowerCase().includes(m)); return i < 0 ? REIHENFOLGE.length : i; };
-    return [...orte, ...vor].sort((a, b) => rang(a.name) - rang(b.name) || a.name.localeCompare(b.name, "de-CH"));
-  }, [orte, alleNamen]);
+    return [...orte].sort((a, b) => rang(a.name) - rang(b.name) || a.name.localeCompare(b.name, "de-CH"));
+  }, [orte]);
 
   // ─── Schreiben ──────────────────────────────────────────────────────
   async function sende(pfad: string, body: Record<string, unknown>): Promise<{ id?: string } | null> {
@@ -263,40 +246,10 @@ export function RessourcenAnsicht() {
   }
 
   // ─── Locations anlegen ──────────────────────────────────────────────
-  async function vorgemerkteAnlegen(nur?: VorgemerktesHaus) {
-    setLegtAn(true);
-    try {
-      const supabase = createClient();
-      // Frische Namensprüfung, damit nichts doppelt entsteht.
-      const { data: namen, error: nErr } = await supabase.from("locations").select("name");
-      if (nErr) { TOAST.supabaseError(nErr, "Locations konnten nicht geprüft werden"); return; }
-      const fehlen = fehlendeHaeuser(((namen ?? []) as { name: string }[]).map((n) => n.name)).filter((h) => !nur || h.schluessel === nur.schluessel);
-      if (fehlen.length === 0) { toast.success("Bereits angelegt"); setLadeStand((s) => s + 1); return; }
-      const { error } = await supabase.from("locations").insert(
-        fehlen.map((h) => ({
-          name: h.name,
-          address_street: h.address_street,
-          address_zip: h.address_zip,
-          address_city: h.address_city,
-          capacity: h.capacity,
-          technical_details: h.technical_details,
-          notes: h.notes,
-          latitude: h.latitude,
-          longitude: h.longitude,
-        })),
-      );
-      if (error) { TOAST.supabaseError(error, "Anlegen fehlgeschlagen"); return; }
-      toast.success(fehlen.length === 1 ? `${fehlen[0].name} ist als Location angelegt` : `${fehlen.length} Häuser als Locations angelegt`);
-      setLadeStand((s) => s + 1);
-    } finally {
-      setLegtAn(false);
-    }
-  }
-
   async function neueLocation() {
     const name = neu.name.trim();
     if (!name) { toast.error("Bitte einen Namen angeben"); return; }
-    if ((alleNamen ?? []).some((n) => n.trim().toLowerCase() === name.toLowerCase())) { toast.error("Eine Location mit diesem Namen gibt es schon"); return; }
+    if (alleNamen.some((n) => n.trim().toLowerCase() === name.toLowerCase())) { toast.error("Eine Location mit diesem Namen gibt es schon"); return; }
     setLegtAn(true);
     try {
       const { data, error } = await createClient()
@@ -317,28 +270,28 @@ export function RessourcenAnsicht() {
   }
 
   // ─── Ableitungen ────────────────────────────────────────────────────
-  const vorgemerkte = (alle ?? []).filter((o) => o.vorgemerkt);
-  const angelegte = (alle ?? []).filter((o) => !o.vorgemerkt);
+  const angelegte = alle ?? [];
   const eintraege = angelegte.flatMap((o) => belegung.get(o.id) ?? []);
   const offeneStellen = eintraege.filter((x) => x.art === "offen").length;
   const fiktivEintraege = eintraege.filter((x) => x.art === "fiktiv").length;
-  const mitLuecke = angelegte.filter((o) => stand(belegung.get(o.id) ?? []).rot !== null);
+  const inaktiv = new Set(personen.filter((p) => p.inaktiv).map((p) => p.id));
+  const mitLuecke = angelegte.filter((o) => stand(belegung.get(o.id) ?? [], inaktiv).rot !== null);
   const anlaesseTotal = anlaesse ? angelegte.reduce((x, o) => x + (anlaesse.get(o.id) ?? 0), 0) : null;
 
   const q = suche.trim().toLowerCase();
   const gezeigt = (alle ?? []).filter((o) => {
-    if (nurLuecke && (o.vorgemerkt || stand(belegung.get(o.id) ?? []).rot === null)) return false;
+    if (nurLuecke && stand(belegung.get(o.id) ?? [], inaktiv).rot === null) return false;
     if (!q) return true;
     return `${o.name} ${o.address_city ?? ""} ${o.address_zip ?? ""}`.toLowerCase().includes(q);
   });
-  const brettHaus = (o: Ort) => ({ id: o.id, name: o.name, ort: [o.address_zip, o.address_city].filter(Boolean).join(" "), capacity: o.capacity, vorgemerkt: !!o.vorgemerkt });
+  const brettHaus = (o: Ort) => ({ id: o.id, name: o.name, ort: [o.address_zip, o.address_city].filter(Boolean).join(" "), capacity: o.capacity });
   const feld = "h-9 bg-muted/40";
 
   return (
     <div className="flex flex-col gap-4">
       {/* Kennzahlen */}
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 border-b pb-3 md:grid-cols-4">
-        <Kennzahl wert={alle === null ? "…" : String(alle.length)} text={vorgemerkte.length ? `Häuser, davon ${vorgemerkte.length} noch nicht angelegt` : "Häuser"} />
+        <Kennzahl wert={alle === null ? "…" : String(alle.length)} text="Häuser" />
         <Kennzahl wert={alle === null ? "…" : String(mitLuecke.length)} text={erweitert ? `Häuser mit Lücke, ${offeneStellen} offene ${offeneStellen === 1 ? "Stelle" : "Stellen"}` : "Häuser ohne Stellvertretung"} farbe={mitLuecke.length > 0 ? ROT : undefined} />
         <Kennzahl wert={alle === null ? "…" : erweitert ? String(fiktivEintraege) : "–"} text="Stellen fiktiv besetzt" farbe={fiktivEintraege > 0 ? GELB : undefined} />
         <Kennzahl wert={anlaesseTotal === null ? "…" : String(anlaesseTotal)} text="Anlässe in den nächsten 30 Tagen" />
@@ -387,23 +340,9 @@ export function RessourcenAnsicht() {
         </div>
       )}
 
-      {vorgemerkte.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2">
-          <p className="text-sm">
-            <span className="font-medium">{vorgemerkte.length} {vorgemerkte.length === 1 ? "Haus ist" : "Häuser sind"} noch nicht angelegt</span> (gestrichelt): {vorgemerkte.map((o) => o.name).join(", ")}.
-          </p>
-          {darfAnlegen && (
-            <button type="button" className="kasten kasten-red" disabled={legtAn} onClick={() => void vorgemerkteAnlegen()}>
-              {legtAn ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              {legtAn ? "Wird angelegt …" : vorgemerkte.length === 1 ? "Jetzt anlegen" : `Alle ${vorgemerkte.length} jetzt anlegen`}
-            </button>
-          )}
-        </div>
-      )}
-
       {!erweitert && alle !== null && (
         <p className="rounded-lg border border-dashed px-3 py-2 text-sm">
-          Geschäftsleitung, Betriebsleitung, fiktives Personal und offene Stellen sind gesperrt, bis die Datenbank erweitert ist (Migration 392, Starter «Ressourcen einrichten»). Bis dahin gibt es nur «Personal».
+          Geschäftsleitung, Betriebsleitung, fiktives Personal und offene Stellen sind gesperrt, bis die Datenbank erweitert ist (Migration 392). Bis dahin gibt es nur «Personal».
         </p>
       )}
 
@@ -421,8 +360,6 @@ export function RessourcenAnsicht() {
           anlaesse={anlaesse}
           fahrten={fahrten}
           darfBearbeiten={darfAendern && einteilungOk}
-          darfAnlegen={darfAnlegen}
-          legtAn={legtAn}
           erweitert={erweitert}
           onPerson={onPerson}
           onFiktiv={onFiktiv}
@@ -430,7 +367,6 @@ export function RessourcenAnsicht() {
           onOffenWeg={onOffenWeg}
           onFiktivNeu={onFiktivNeu}
           onFiktivLoeschen={onFiktivLoeschen}
-          onAnlegen={(id) => { const h = alle.find((o) => o.id === id)?.vorgemerkt; if (h) void vorgemerkteAnlegen(h); }}
         />
       )}
     </div>

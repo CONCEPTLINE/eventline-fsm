@@ -4,8 +4,8 @@
 --
 -- Idempotent: ein Haus wird nur angelegt, wenn es noch keine Location mit
 -- passendem Namen gibt (auch archivierte zählen). Bestehende Einträge bleiben
--- unverändert. Dieselben Angaben wie src/lib/ressourcen/haeuser.ts (dort legt
--- der Knopf «Anlegen» dasselbe über die Oberfläche an).
+-- unverändert. Eingespielt am 28.11.2026 (Mischa): alle vier gab es bereits,
+-- es wurde nichts angelegt.
 -- Koordinaten: OpenStreetMap (Nominatim), 26.11.2026. Plätze und Technik aus
 -- den Kooperationskonzepten, dort nicht bestätigt.
 

@@ -1,15 +1,13 @@
 // GET /api/ressourcen/fahrt → { success, zeiten: { <id>: { minuten, km } } }
 //
 // Ressourcen › Planungsbrett: Fahrzeit mit dem Auto vom Büro zu jeder aktiven
-// Location mit Koordinaten und zu den vorgemerkten Häusern (Schlüssel
-// «neu:<schluessel>»). Wer: vertrieb:view (Admin immer). Berechnung und
+// Location mit Koordinaten. Wer: vertrieb:view (Admin immer). Berechnung und
 // Zwischenspeicher: src/lib/ressourcen/fahrt.ts. Nichts wird geschrieben.
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ladeBuero, ladeFahrzeiten, type Punkt } from "@/lib/ressourcen/fahrt";
-import { VORGEMERKTE_HAEUSER, VORGEMERKT_PRAEFIX } from "@/lib/ressourcen/haeuser";
 import { logError } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +38,6 @@ export async function GET() {
       const lng = Number(z.longitude);
       if (Number.isFinite(lat) && Number.isFinite(lng)) ziele.push({ id: z.id, lat, lng });
     }
-    for (const h of VORGEMERKTE_HAEUSER) ziele.push({ id: `${VORGEMERKT_PRAEFIX}${h.schluessel}`, lat: h.latitude, lng: h.longitude });
 
     const zeiten = Object.fromEntries(await ladeFahrzeiten(buero, ziele));
     return NextResponse.json({ success: true, zeiten }, KEIN_CACHE);
