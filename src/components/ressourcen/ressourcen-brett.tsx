@@ -3,7 +3,9 @@
 /**
  * Ressourcen › Planungsbrett (Leos Skizze, 26.11.2026; Ausbau gleichentags):
  * je Haus eine Karte — oben das Haus mit den Eckdaten, darunter die
- * Abschnitte «Geschäftsleitung», «Betriebsleitung» und «Personal». Die Karten
+ * Abschnitte «Geschäftsleitung», «Betriebsleitung» und «Personal» — bei
+ * Häusern, die wir nur koordinieren (Barakuba, Theater BAU3), stattdessen
+ * «Koordination» und «Personal». Die Karten
  * brechen in Zeilen um, damit auch 50 Häuser lesbar bleiben; «Gesamtes
  * Personal» klebt am unteren Rand, damit Ziehen aus jeder Zeile geht.
  *
@@ -29,10 +31,11 @@ import { useState } from "react";
 import { Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import { HinzufuegenSelect } from "@/components/standort/zuteilung-chips";
 import { PrefetchLink } from "@/components/shell/prefetch-link";
-import { FUNKTIONEN, FUNKTION_LABEL, type Funktion } from "@/lib/ressourcen/funktionen";
+import { funktionenVon, funktionLabel, type Funktion } from "@/lib/ressourcen/funktionen";
 
 export type Belegt = { art: "person" | "fiktiv" | "offen"; id: string; funktion: Funktion };
-export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null };
+/** `koordination`: Haus mit «Koordination» statt Geschäfts- und Betriebsleitung. */
+export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null; koordination: boolean };
 export type BrettPerson = { id: string; name: string; inaktiv?: boolean };
 export type BrettFahrt = { minuten: number; km: number };
 
@@ -163,7 +166,10 @@ export function RessourcenBrett({
   const nameVon = new Map([...personen, ...fiktive].map((p) => [p.id, p.inaktiv ? `${p.name} (inaktiv)` : p.name]));
   const aktive = personen.filter((p) => !p.inaktiv);
   const inaktiv = new Set(personen.filter((p) => p.inaktiv).map((p) => p.id));
-  const funktionen: readonly Funktion[] = erweitert ? FUNKTIONEN : ["personal"];
+  const abschnitteVon = (h: BrettHaus): readonly Funktion[] => (erweitert ? funktionenVon(h.koordination) : ["personal"]);
+  // «Koordination» zeigt auch Einträge, die als Geschäftsleitung gespeichert sind.
+  const gehoertZu = (h: BrettHaus, eintrag: Funktion, abschnitt: Funktion) =>
+    eintrag === abschnitt || (h.koordination && abschnitt === "betriebsleitung" && eintrag === "geschaeftsleitung");
 
   async function mit(feld: string, tun: () => Promise<unknown>) {
     if (speichert) return;
@@ -216,13 +222,13 @@ export function RessourcenBrett({
   // Auswahlfelder über Neuzeichnungen erhalten.
   function abschnitt(haus: BrettHaus, funktion: Funktion) {
     const feld = `${haus.id}:${funktion}`;
-    const titel = FUNKTION_LABEL[funktion];
+    const titel = funktionLabel(funktion, haus.koordination);
     const alle = belegung.get(haus.id) ?? [];
     const reihenfolge = { person: 0, fiktiv: 1, offen: 2 } as const;
     const hier = alle
-      .filter((x) => x.funktion === funktion)
+      .filter((x) => gehoertZu(haus, x.funktion, funktion))
       .sort((a, b) => reihenfolge[a.art] - reihenfolge[b.art] || (nameVon.get(a.id) ?? "").localeCompare(nameVon.get(b.id) ?? "", "de-CH"));
-    const imHaus = (art: "person" | "fiktiv", id: string) => alle.some((x) => x.art === art && x.id === id && x.funktion === funktion);
+    const imHaus = (art: "person" | "fiktiv", id: string) => alle.some((x) => x.art === art && x.id === id && gehoertZu(haus, x.funktion, funktion));
     const auswahl = [
       ...(erweitert ? [{ id: "offen", label: "Offene Stelle", sub: "niemand vorgesehen" }] : []),
       ...aktive.filter((p) => !imHaus("person", p.id)).map((p) => ({ id: `p:${p.id}`, label: p.name })),
@@ -322,18 +328,18 @@ export function RessourcenBrett({
   }
 
   // ─── Personal unten: wer steht wie oft wo ───────────────────────────
-  const hausName = new Map(alleHaeuser.map((h) => [h.id, h.name]));
-  function einsaetze(art: "person" | "fiktiv", id: string): { haus: string; funktion: Funktion }[] {
-    const out: { haus: string; funktion: Funktion }[] = [];
+  const hausVon = new Map(alleHaeuser.map((h) => [h.id, h]));
+  function einsaetze(art: "person" | "fiktiv", id: string): { haus: string; rolle: string }[] {
+    const out: { haus: string; rolle: string }[] = [];
     for (const [hausId, liste] of belegung) {
-      const name = hausName.get(hausId);
-      if (!name) continue;
-      for (const x of liste) if (x.art === art && x.id === id) out.push({ haus: name, funktion: x.funktion });
+      const h = hausVon.get(hausId);
+      if (!h) continue;
+      for (const x of liste) if (x.art === art && x.id === id) out.push({ haus: h.name, rolle: funktionLabel(x.funktion, h.koordination) });
     }
     return out.sort((a, b) => a.haus.localeCompare(b.haus, "de-CH"));
   }
-  const woText = (e: { haus: string; funktion: Funktion }[]) =>
-    e.length === 0 ? "Noch keinem Haus zugeteilt" : e.map((x) => `${x.haus} (${FUNKTION_LABEL[x.funktion]})`).join(" · ");
+  const woText = (e: { haus: string; rolle: string }[]) =>
+    e.length === 0 ? "Noch keinem Haus zugeteilt" : e.map((x) => `${x.haus} (${x.rolle})`).join(" · ");
 
   function poolChip(art: "person" | "fiktiv", p: BrettPerson) {
     const e = einsaetze(art, p.id);
@@ -439,7 +445,7 @@ export function RessourcenBrett({
                 {s.gelb && <span className="font-normal">{s.gelb}</span>}
               </div>
 
-              {funktionen.map((fn) => abschnitt(h, fn))}
+              {abschnitteVon(h).map((fn) => abschnitt(h, fn))}
             </div>
           );
         })}
