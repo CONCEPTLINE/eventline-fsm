@@ -35,7 +35,7 @@ const RAND = "color-mix(in srgb, currentColor 14%, transparent)";
 const SUCHE_SPEICHER = "ressourcen-qualifikationen-suche";
 
 /** Chip einer Qualifikation: gefüllt = selbständig, gestrichelt = mit Anleitung, blass = nicht vorhanden (nur beim Bearbeiten). */
-function chipStil(stufe: Stufe | 0, hover: boolean): React.CSSProperties {
+export function chipStil(stufe: Stufe | 0, hover: boolean): React.CSSProperties {
   if (stufe === 2) return { background: "var(--foreground)", color: "var(--background)", border: "1px solid var(--foreground)" };
   if (stufe === 1) return { background: hover ? "color-mix(in srgb, currentColor 8%, transparent)" : "transparent", border: "1px dashed currentColor" };
   return { background: hover ? "color-mix(in srgb, currentColor 8%, transparent)" : "transparent", border: `1px solid ${RAND}`, opacity: 0.6 };

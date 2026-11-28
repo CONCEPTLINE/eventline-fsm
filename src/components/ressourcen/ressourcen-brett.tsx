@@ -20,6 +20,9 @@
  * in «Gesamtes Personal» ziehen. Eine Person kann in mehreren Häusern stehen.
  * Gespeichert wird sofort über die Handler der Ansicht (locations:edit).
  *
+ * Klick auf den Namen einer echten Person (im Haus oder unten im Personal)
+ * zeigt ihre Qualifikationen (Leo 28.11.2026).
+ *
  * Inaktive Konten stehen nicht mehr zur Auswahl; sind sie noch eingeteilt,
  * erscheinen sie mit «(inaktiv)», damit man sie entfernen kann.
  *
@@ -31,6 +34,7 @@ import { useState } from "react";
 import { Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import { HinzufuegenSelect } from "@/components/standort/zuteilung-chips";
 import { PrefetchLink } from "@/components/shell/prefetch-link";
+import { PersonQualifikationenModal } from "@/components/ressourcen/person-qualifikationen-modal";
 import { funktionenVon, funktionLabel, type Funktion } from "@/lib/ressourcen/funktionen";
 
 export type Belegt = { art: "person" | "fiktiv" | "offen"; id: string; funktion: Funktion };
@@ -67,6 +71,25 @@ export function stand(belegt: readonly Belegt[], inaktiv?: ReadonlySet<string>):
   return { rot, gelb: fiktiv > 0 ? `${fiktiv} fiktiv` : null };
 }
 
+/** Name, der beim Klick die Qualifikationen zeigt. Bewusst kein <button>: aus einem Button lässt sich in Firefox nicht ziehen. */
+function NameKnopf({ name, onClick }: { name: string; onClick: () => void }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onClick(); } }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      aria-label={`Qualifikationen von ${name} zeigen`}
+      style={{ cursor: "pointer", textDecoration: hover ? "underline" : undefined, textUnderlineOffset: "2px" }}
+    >
+      {name}
+    </span>
+  );
+}
+
 type Zug = { art: "person" | "fiktiv"; id: string; von: string | null };
 
 function Eintrag({
@@ -75,7 +98,10 @@ function Eintrag({
   onEntfernen,
   entfernenText,
   disabled,
+  onName,
 }: {
+  /** Klick auf den Namen (nur echte Personen). */
+  onName?: () => void;
   label: string;
   ton: "neutral" | "gelb" | "rot";
   onEntfernen?: () => void;
@@ -93,7 +119,7 @@ function Eintrag({
         color: ton === "rot" ? ROT : undefined,
       }}
     >
-      {label}
+      {onName ? <NameKnopf name={label} onClick={onName} /> : label}
       {onEntfernen && (
         <button
           type="button"
@@ -159,6 +185,8 @@ export function RessourcenBrett({
   const [offen, setOffen] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [neuerName, setNeuerName] = useState("");
+  /** Person, deren Qualifikationen gerade gezeigt werden. */
+  const [gezeigt, setGezeigt] = useState<{ id: string; name: string } | null>(null);
   const [alsListe, setAlsListe] = useState<boolean>(() => {
     try { return typeof window !== "undefined" && localStorage.getItem("ressourcen-personal-liste") === "1"; } catch { return false; }
   });
@@ -301,6 +329,7 @@ export function RessourcenBrett({
                   <Eintrag
                     label={name}
                     ton={art === "fiktiv" ? "gelb" : "neutral"}
+                    onName={art === "person" ? () => setGezeigt({ id: x.id, name }) : undefined}
                     disabled={speichert !== null}
                     entfernenText={`${name} bei ${haus.name} entfernen`}
                     onEntfernen={darfBearbeiten ? () => void mit(feld, () => setze(art, haus.id, x.id, null)) : undefined}
@@ -360,7 +389,7 @@ export function RessourcenBrett({
           fontWeight: e.length === 0 ? 600 : 400,
         }}
       >
-        {p.name}
+        {art === "person" ? <NameKnopf name={p.name} onClick={() => setGezeigt({ id: p.id, name: p.name })} /> : p.name}
         <span className="text-xs" style={{ opacity: 0.7 }}>{e.length}×</span>
         {art === "fiktiv" && darfBearbeiten && (
           <button
@@ -473,7 +502,7 @@ export function RessourcenBrett({
                 ? "Einteilen kann, wer Locations bearbeiten darf."
                 : zug?.von
                   ? "Hier loslassen, um den Eintrag aus dem Haus zu nehmen."
-                  : "Namen in einen Abschnitt ziehen. Die Zahl zeigt, in wie vielen Häusern jemand steht."}
+                  : "Namen in einen Abschnitt ziehen, antippen zeigt die Qualifikationen. Die Zahl zeigt, in wie vielen Häusern jemand steht."}
             </p>
             <button type="button" className={`kasten ${alsListe ? "kasten-active" : "kasten-toggle-off"}`} onClick={listeUmschalten} aria-pressed={alsListe}>
               Wer ist wo
@@ -490,7 +519,9 @@ export function RessourcenBrett({
                 return (
                   <tr key={`${art}:${p.id}`} style={{ borderTop: `1px solid ${RAND}` }}>
                     <td className="whitespace-nowrap py-1 pr-3 align-top">
-                      <span className="rounded px-1" style={art === "fiktiv" ? { background: "rgba(245, 158, 11, 0.25)" } : undefined}>{p.name}</span>
+                      <span className="rounded px-1" style={art === "fiktiv" ? { background: "rgba(245, 158, 11, 0.25)" } : undefined}>
+                        {art === "person" ? <NameKnopf name={p.name} onClick={() => setGezeigt({ id: p.id, name: p.name })} /> : p.name}
+                      </span>
                     </td>
                     <td className="w-10 py-1 pr-3 text-right align-top font-semibold">{e.length}×</td>
                     <td className="py-1 align-top text-muted-foreground">{woText(e)}</td>
@@ -532,6 +563,8 @@ export function RessourcenBrett({
           </>
         )}
       </section>
+
+      <PersonQualifikationenModal person={gezeigt} onClose={() => setGezeigt(null)} />
     </div>
   );
 }
