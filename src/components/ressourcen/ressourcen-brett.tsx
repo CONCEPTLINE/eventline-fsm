@@ -3,10 +3,11 @@
 /**
  * Ressourcen › Planungsbrett (Leos Skizze, 26.11.2026; Ausbau gleichentags):
  * je Haus eine Karte — oben das Haus mit den Eckdaten, darunter die
- * Abschnitte «Geschäftsleitung», «Betriebsleitung», «Personal» und
- * «Springer» (wer dort einspringen kann, Leo 03.12.2026) — bei Häusern, die
- * wir nur koordinieren (Barakuba, Theater BAU3), «Koordination», «Personal»
- * und «Springer». Die Karten
+ * Abschnitte «Büro», «Teamleiter vor Ort», «Personal» und «Springer» (wer
+ * dort einspringen kann) — bei Häusern, die wir nur koordinieren (Barakuba,
+ * Theater BAU3), «Koordination», «Personal» und «Springer»; Theater BAU3
+ * hat zusätzlich «Teamleiter vor Ort» (Leo 03.12.2026; Werte und Anzeige in
+ * lib/ressourcen/funktionen.ts). Die Karten
  * brechen in Zeilen um, damit auch 50 Häuser lesbar bleiben; «Gesamtes
  * Personal» klebt am unteren Rand, damit Ziehen aus jeder Zeile geht.
  *
@@ -36,10 +37,10 @@ import { Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import { HinzufuegenSelect } from "@/components/standort/zuteilung-chips";
 import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { PersonQualifikationenModal } from "@/components/ressourcen/person-qualifikationen-modal";
-import { funktionenVon, funktionLabel, type Funktion } from "@/lib/ressourcen/funktionen";
+import { abschnittVon, funktionenVon, funktionLabel, hatTeamleiter, type Funktion } from "@/lib/ressourcen/funktionen";
 
 export type Belegt = { art: "person" | "fiktiv" | "offen"; id: string; funktion: Funktion };
-/** `koordination`: Haus mit «Koordination» statt Geschäfts- und Betriebsleitung. */
+/** `koordination`: Haus mit «Koordination» statt Büro und Teamleiter vor Ort. */
 export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null; koordination: boolean };
 export type BrettPerson = { id: string; name: string; inaktiv?: boolean };
 export type BrettFahrt = { minuten: number; km: number };
@@ -198,10 +199,11 @@ export function RessourcenBrett({
   const nameVon = new Map([...personen, ...fiktive].map((p) => [p.id, p.inaktiv ? `${p.name} (inaktiv)` : p.name]));
   const aktive = personen.filter((p) => !p.inaktiv);
   const inaktiv = new Set(personen.filter((p) => p.inaktiv).map((p) => p.id));
-  const abschnitteVon = (h: BrettHaus): readonly Funktion[] => (erweitert ? funktionenVon(h.koordination) : ["personal"]);
-  // «Koordination» zeigt auch Einträge, die als Geschäftsleitung gespeichert sind.
+  const abschnitteVon = (h: BrettHaus): readonly Funktion[] => (erweitert ? funktionenVon(h.koordination, hatTeamleiter(h.name)) : ["personal"]);
+  // Einträge ohne eigenen Abschnitt im Haus (z. B. «geschaeftsleitung» bei
+  // Koordination) erscheinen im nächstliegenden, siehe abschnittVon.
   const gehoertZu = (h: BrettHaus, eintrag: Funktion, abschnitt: Funktion) =>
-    eintrag === abschnitt || (h.koordination && abschnitt === "betriebsleitung" && eintrag === "geschaeftsleitung");
+    abschnittVon(eintrag, h.koordination, hatTeamleiter(h.name)) === abschnitt;
 
   async function mit(feld: string, tun: () => Promise<unknown>) {
     if (speichert) return;
