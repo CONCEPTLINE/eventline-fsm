@@ -1,5 +1,5 @@
 // POST /api/ressourcen/einteilung
-//   { locationId, profileId, funktion: "geschaeftsleitung" | "betriebsleitung" | "teamleiter" | "personal" | "springer" | null }
+//   { locationId, profileId, funktion: Funktion | null }  (Werte: lib/ressourcen/funktionen.ts)
 //   → { success } — setzt EINE Person an EINER Location in eine Funktion
 //   (null = Einteilung entfernen). Ressourcen › Planungsbrett.
 //
@@ -8,9 +8,9 @@
 // nur Admins zu (RLS, Migration 384), dieser Serverweg ist das Tor.
 // Die Spalte «funktion» kommt mit Migration 392. Fehlt sie noch, geht
 // «personal» wie bisher, eine Leitungs-Funktion wird mit einer klaren Meldung
-// abgelehnt. «springer» und «teamleiter» kommen mit den Migrationen 401/402;
-// fehlen sie, lehnt die Datenbank den Wert ab (CHECK, 23514) und es gibt
-// ebenfalls eine klare Meldung.
+// abgelehnt. «springer», «teamleiter» und «koordination» kommen mit
+// Migration 403; fehlt sie, lehnt die Datenbank den Wert ab (CHECK, 23514)
+// und es gibt ebenfalls eine klare Meldung.
 
 import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
@@ -18,7 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/search-escape";
 import { aktivePersonen } from "@/lib/standort-verfuegbarkeit";
 import { logError } from "@/lib/log";
-import { brauchtMigration402, istFunktion, MIGRATION_402_FEHLT } from "@/lib/ressourcen/funktionen";
+import { brauchtMigration403, istFunktion, MIGRATION_403_FEHLT } from "@/lib/ressourcen/funktionen";
 
 function fehler(error: string, status: number) {
   return NextResponse.json({ success: false, error }, { status });
@@ -69,12 +69,12 @@ export async function POST(req: NextRequest) {
       .from("standort_mitarbeiter")
       .upsert({ location_id: locationId, profile_id: profileId, funktion, erstellt_von: auth.user.id }, { onConflict: "location_id,profile_id" });
     if (!mit.error) return NextResponse.json({ success: true });
-    if (brauchtMigration402(funktion) && mit.error.code === "23514") return fehler(MIGRATION_402_FEHLT, 409);
+    if (brauchtMigration403(funktion) && mit.error.code === "23514") return fehler(MIGRATION_403_FEHLT, 409);
     if (!spalteFehlt(mit.error)) throw mit.error;
 
-    if (brauchtMigration402(funktion)) return fehler(MIGRATION_402_FEHLT, 409);
+    if (brauchtMigration403(funktion)) return fehler(MIGRATION_403_FEHLT, 409);
     if (funktion !== "personal") {
-      return fehler("Büro, Teamleiter vor Ort und Koordination brauchen die Datenbank-Migration 392, sie ist noch nicht eingespielt", 409);
+      return fehler("Büro und die Leitungs-Abschnitte brauchen die Datenbank-Migration 392, sie ist noch nicht eingespielt", 409);
     }
     const ohne = await admin
       .from("standort_mitarbeiter")

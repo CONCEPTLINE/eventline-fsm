@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { abschnittVon, brauchtMigration402, funktionLabel, funktionenVon, hatKoordination, hatTeamleiter, istFunktion } from "./funktionen";
+import { abschnittVon, brauchtMigration403, funktionLabel, funktionenVon, hatKoordination, istFunktion } from "./funktionen";
 
 describe("Funktionen im Planungsbrett", () => {
-  it("erkennt die Häuser mit Koordination am Namen", () => {
+  it("erkennt die Häuser mit alter Speicherung der Koordination am Namen", () => {
     expect(hatKoordination("Barakuba")).toBe(true);
     expect(hatKoordination("Theater BAU3")).toBe(true);
     expect(hatKoordination("Theater Bau 3")).toBe(true);
@@ -10,47 +10,43 @@ describe("Funktionen im Planungsbrett", () => {
     expect(hatKoordination("Trafohalle Bottmingen")).toBe(false);
   });
 
-  it("gibt nur Theater BAU3 zusätzlich einen Teamleiter vor Ort", () => {
-    expect(hatTeamleiter("Theater BAU3")).toBe(true);
-    expect(hatTeamleiter("Theater Bau 3")).toBe(true);
-    expect(hatTeamleiter("Barakuba")).toBe(false);
-    expect(hatTeamleiter("Palazzo Liestal")).toBe(false);
+  it("zeigt in jedem Haus dieselben fünf Abschnitte in derselben Reihenfolge", () => {
+    const titel = (alt: boolean) => funktionenVon(alt).map((f) => funktionLabel(f, alt));
+    const soll = ["Büro", "Koordination", "Teamleiter vor Ort", "Personal", "Springer"];
+    expect(titel(false)).toEqual(soll);
+    expect(titel(true)).toEqual(soll);
   });
 
-  it("zeigt die Abschnitte je Art des Hauses, Springer immer zuletzt", () => {
-    expect(funktionenVon(false)).toEqual(["geschaeftsleitung", "betriebsleitung", "personal", "springer"]);
-    expect(funktionenVon(true)).toEqual(["betriebsleitung", "personal", "springer"]);
-    expect(funktionenVon(true, true)).toEqual(["betriebsleitung", "teamleiter", "personal", "springer"]);
-  });
-
-  it("benennt die Abschnitte: Büro, Teamleiter vor Ort, Koordination", () => {
-    expect(funktionLabel("geschaeftsleitung", false)).toBe("Büro");
+  it("speichert Koordination und Teamleiter je nach Haus unter anderen Werten", () => {
+    expect(funktionenVon(false)).toEqual(["geschaeftsleitung", "koordination", "betriebsleitung", "personal", "springer"]);
+    expect(funktionenVon(true)).toEqual(["geschaeftsleitung", "betriebsleitung", "teamleiter", "personal", "springer"]);
     expect(funktionLabel("betriebsleitung", false)).toBe("Teamleiter vor Ort");
     expect(funktionLabel("betriebsleitung", true)).toBe("Koordination");
-    expect(funktionLabel("geschaeftsleitung", true)).toBe("Koordination");
-    expect(funktionLabel("teamleiter", true)).toBe("Teamleiter vor Ort");
-    expect(funktionLabel("personal", true)).toBe("Personal");
-    expect(funktionLabel("springer", true)).toBe("Springer");
-    expect(funktionLabel("springer", false)).toBe("Springer");
+    expect(funktionLabel("geschaeftsleitung", true)).toBe("Büro");
   });
 
   it("lässt keinen Eintrag ohne Abschnitt verschwinden", () => {
-    expect(abschnittVon("geschaeftsleitung", true)).toBe("betriebsleitung");
-    expect(abschnittVon("teamleiter", true)).toBe("betriebsleitung");
-    expect(abschnittVon("teamleiter", false)).toBe("betriebsleitung");
-    expect(abschnittVon("teamleiter", true, true)).toBe("teamleiter");
-    expect(abschnittVon("springer", true, true)).toBe("springer");
-    expect(abschnittVon("geschaeftsleitung", false)).toBe("geschaeftsleitung");
+    for (const alt of [true, false]) {
+      for (const f of ["geschaeftsleitung", "koordination", "betriebsleitung", "teamleiter", "personal", "springer"] as const) {
+        expect(funktionenVon(alt)).toContain(abschnittVon(f, alt));
+      }
+    }
+    expect(funktionLabel(abschnittVon("koordination", true), true)).toBe("Koordination");
+    expect(funktionLabel(abschnittVon("teamleiter", false), false)).toBe("Teamleiter vor Ort");
+    expect(abschnittVon("geschaeftsleitung", true)).toBe("geschaeftsleitung");
   });
 
   it("lässt nur bekannte Funktionen zu", () => {
     expect(istFunktion("personal")).toBe(true);
     expect(istFunktion("springer")).toBe(true);
     expect(istFunktion("teamleiter")).toBe(true);
-    expect(istFunktion("koordination")).toBe(false);
+    expect(istFunktion("koordination")).toBe(true);
+    expect(istFunktion("leitung")).toBe(false);
     expect(istFunktion(null)).toBe(false);
-    expect(brauchtMigration402("springer")).toBe(true);
-    expect(brauchtMigration402("teamleiter")).toBe(true);
-    expect(brauchtMigration402("personal")).toBe(false);
+    expect(brauchtMigration403("springer")).toBe(true);
+    expect(brauchtMigration403("teamleiter")).toBe(true);
+    expect(brauchtMigration403("koordination")).toBe(true);
+    expect(brauchtMigration403("personal")).toBe(false);
+    expect(brauchtMigration403("geschaeftsleitung")).toBe(false);
   });
 });

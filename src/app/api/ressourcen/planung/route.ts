@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/search-escape";
-import { brauchtMigration402, istFunktion, MIGRATION_402_FEHLT } from "@/lib/ressourcen/funktionen";
+import { brauchtMigration403, istFunktion, MIGRATION_403_FEHLT } from "@/lib/ressourcen/funktionen";
 import { logError } from "@/lib/log";
 
 function fehler(error: string, status: number) {
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       if (funktion !== null) {
         const { error } = await admin.from("standort_planstellen").insert({ location_id: locationId, fiktiv_id: fiktivId, funktion, erstellt_von: auth.user.id });
         if (error?.code === "23503") return fehler("Location oder fiktive Person nicht gefunden", 404);
-        if (brauchtMigration402(funktion) && error?.code === "23514") return fehler(MIGRATION_402_FEHLT, 409);
+        if (brauchtMigration403(funktion) && error?.code === "23514") return fehler(MIGRATION_403_FEHLT, 409);
         if (error) throw error;
       }
       return NextResponse.json({ success: true });
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
         .single();
       if (tabelleFehlt(error)) return fehler(MIGRATION, 409);
       if (error?.code === "23503") return fehler("Location nicht gefunden", 404);
-      if (brauchtMigration402(funktion) && error?.code === "23514") return fehler(MIGRATION_402_FEHLT, 409);
+      if (brauchtMigration403(funktion) && error?.code === "23514") return fehler(MIGRATION_403_FEHLT, 409);
       if (error) throw error;
       return NextResponse.json({ success: true, id: data.id as string });
     }

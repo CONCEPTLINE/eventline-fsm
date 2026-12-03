@@ -2,9 +2,9 @@
 
 /**
  * Ressourcen (Leo 26.11.2026, Seite /ressourcen): das Stammteam je
- * Haus auf einen Blick — wer ist grundsätzlich wo Büro, Teamleiter vor Ort,
- * Personal oder Springer (bei Barakuba und Theater BAU3 «Koordination»
- * statt der beiden Leitungen, siehe lib/ressourcen/funktionen.ts), wo ist eine Stelle offen, wo steht erst eine
+ * Haus auf einen Blick — wer ist grundsätzlich wo Büro, Koordination,
+ * Teamleiter vor Ort, Personal oder Springer (Speicherung siehe
+ * lib/ressourcen/funktionen.ts), wo ist eine Stelle offen, wo steht erst eine
  * fiktive Person. Darstellung: ressourcen-brett.tsx.
  *
  * Gebaut für viele Häuser: Karten brechen um, Suche und Filter «Nur mit
@@ -343,7 +343,7 @@ export function RessourcenAnsicht() {
 
       {!erweitert && alle !== null && (
         <p className="rounded-lg border border-dashed px-3 py-2 text-sm">
-          Büro, Teamleiter vor Ort, fiktives Personal und offene Stellen sind gesperrt, bis die Datenbank erweitert ist (Migration 392). Bis dahin gibt es nur «Personal».
+          Büro, Koordination, Teamleiter vor Ort, Springer, fiktives Personal und offene Stellen sind gesperrt, bis die Datenbank erweitert ist (Migration 392). Bis dahin gibt es nur «Personal».
         </p>
       )}
 
