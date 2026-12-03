@@ -3,9 +3,10 @@
 /**
  * Ressourcen › Planungsbrett (Leos Skizze, 26.11.2026; Ausbau gleichentags):
  * je Haus eine Karte — oben das Haus mit den Eckdaten, darunter die
- * Abschnitte «Geschäftsleitung», «Betriebsleitung» und «Personal» — bei
- * Häusern, die wir nur koordinieren (Barakuba, Theater BAU3), stattdessen
- * «Koordination» und «Personal». Die Karten
+ * Abschnitte «Geschäftsleitung», «Betriebsleitung», «Personal» und
+ * «Springer» (wer dort einspringen kann, Leo 03.12.2026) — bei Häusern, die
+ * wir nur koordinieren (Barakuba, Theater BAU3), «Koordination», «Personal»
+ * und «Springer». Die Karten
  * brechen in Zeilen um, damit auch 50 Häuser lesbar bleiben; «Gesamtes
  * Personal» klebt am unteren Rand, damit Ziehen aus jeder Zeile geht.
  *
@@ -58,13 +59,16 @@ function dauer(minuten: number): string {
 
 /**
  * Stand eines Hauses: rot = Lücke, gelb = fiktiv besetzt, beides null = besetzt.
- * Inaktive Konten (`inaktiv`) zählen nicht als Besetzung.
+ * Inaktive Konten (`inaktiv`) zählen nicht als Besetzung. Springer auch
+ * nicht: sie springen ein, gehören aber nicht zum Stammteam — ein Haus nur
+ * mit Springern soll nicht als «Besetzt» durchgehen. Eine offene
+ * Springer-Stelle zählt wie jede offene Stelle.
  */
 export function stand(belegt: readonly Belegt[], inaktiv?: ReadonlySet<string>): { rot: string | null; gelb: string | null } {
   const offen = belegt.filter((b) => b.art === "offen").length;
   const fiktiv = belegt.filter((b) => b.art === "fiktiv").length;
-  const echte = belegt.filter((b) => b.art === "person" && !inaktiv?.has(b.id)).length;
-  const besetzt = echte + fiktiv;
+  const stamm = belegt.filter((b) => b.funktion !== "springer");
+  const besetzt = stamm.filter((b) => b.art === "fiktiv" || (b.art === "person" && !inaktiv?.has(b.id))).length;
   const rot = offen > 0
     ? `${offen} offene ${offen === 1 ? "Stelle" : "Stellen"}`
     : besetzt === 0 ? "Niemand eingeteilt" : besetzt < 2 ? "Keine Stellvertretung" : null;

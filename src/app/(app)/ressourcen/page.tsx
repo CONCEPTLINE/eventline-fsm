@@ -3,7 +3,8 @@
 /**
  * /ressourcen — Ressourcen der Firma (Leo 26.–28.11.2026):
  *   Planung          — Stammteam je Location: Geschäftsleitung,
- *                      Betriebsleitung (oder Koordination) und Personal,
+ *                      Betriebsleitung (oder Koordination), Personal und
+ *                      Springer,
  *                      fiktives Personal, offene Stellen
  *   Qualifikationen  — je Mitarbeiter:in eine Karte mit dem, was sie kann
  * Inhalte: components/ressourcen/.

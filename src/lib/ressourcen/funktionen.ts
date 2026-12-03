@@ -1,14 +1,17 @@
 // Funktionen einer Einteilung an einer Location (Ressourcen › Planungsbrett).
 // Werte wie in der Datenbank (standort_mitarbeiter.funktion,
-// standort_planstellen.funktion, Migration 392).
+// standort_planstellen.funktion, Migrationen 392 und 401).
+// «springer» (Leo, 03.12.2026): Leute, die an dieser Location einspringen
+// können; eigener Abschnitt unter «Personal», gleich bedienbar.
 
-export const FUNKTIONEN = ["geschaeftsleitung", "betriebsleitung", "personal"] as const;
+export const FUNKTIONEN = ["geschaeftsleitung", "betriebsleitung", "personal", "springer"] as const;
 export type Funktion = (typeof FUNKTIONEN)[number];
 
 export const FUNKTION_LABEL: Record<Funktion, string> = {
   geschaeftsleitung: "Geschäftsleitung",
   betriebsleitung: "Betriebsleitung",
   personal: "Personal",
+  springer: "Springer",
 };
 
 /**
@@ -28,14 +31,19 @@ export function hatKoordination(hausName: string): boolean {
 
 /** Abschnitte eines Hauses im Planungsbrett, in Anzeige-Reihenfolge. */
 export function funktionenVon(koordination: boolean): readonly Funktion[] {
-  return koordination ? ["betriebsleitung", "personal"] : FUNKTIONEN;
+  return koordination ? ["betriebsleitung", "personal", "springer"] : FUNKTIONEN;
 }
 
 /** Bezeichnung einer Funktion, je nach Art des Hauses. */
 export function funktionLabel(funktion: Funktion, koordination: boolean): string {
-  return koordination && funktion !== "personal" ? "Koordination" : FUNKTION_LABEL[funktion];
+  const leitung = funktion === "geschaeftsleitung" || funktion === "betriebsleitung";
+  return koordination && leitung ? "Koordination" : FUNKTION_LABEL[funktion];
 }
 
 export function istFunktion(x: unknown): x is Funktion {
   return typeof x === "string" && (FUNKTIONEN as readonly string[]).includes(x);
 }
+
+/** Meldung der Serverwege, solange Migration 401 fehlt (CHECK lehnt «springer» ab). */
+export const SPRINGER_MIGRATION_FEHLT =
+  "Springer brauchen die Datenbank-Migration 401, sie ist noch nicht eingespielt";

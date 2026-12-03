@@ -3,7 +3,7 @@
 /**
  * Ressourcen (Leo 26.11.2026, Seite /ressourcen): das Stammteam je
  * Haus auf einen Blick — wer ist grundsätzlich wo Geschäftsleitung,
- * Betriebsleitung oder Personal (bei Barakuba und Theater BAU3 «Koordination»
+ * Betriebsleitung, Personal oder Springer (bei Barakuba und Theater BAU3 «Koordination»
  * statt der beiden Leitungen, siehe lib/ressourcen/funktionen.ts), wo ist eine Stelle offen, wo steht erst eine
  * fiktive Person. Darstellung: ressourcen-brett.tsx.
  *
