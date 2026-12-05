@@ -37,8 +37,9 @@ import { HinzufuegenSelect } from "@/components/standort/zuteilung-chips";
 import { PrefetchLink } from "@/components/shell/prefetch-link";
 import { PersonQualifikationenModal } from "@/components/ressourcen/person-qualifikationen-modal";
 import { abschnittVon, funktionenVon, funktionLabel, type Funktion } from "@/lib/ressourcen/funktionen";
+import { stand, type Belegt } from "@/lib/ressourcen/stand";
 
-export type Belegt = { art: "person" | "fiktiv" | "offen"; id: string; funktion: Funktion };
+export { stand, type Belegt } from "@/lib/ressourcen/stand";
 /** `koordination`: Haus mit alter Speicherung der Koordination (Barakuba, Theater BAU3), siehe funktionen.ts. */
 export type BrettHaus = { id: string; name: string; ort: string; capacity: number | null; koordination: boolean };
 export type BrettPerson = { id: string; name: string; inaktiv?: boolean };
@@ -55,24 +56,6 @@ function dauer(minuten: number): string {
   const h = Math.floor(minuten / 60);
   const m = minuten % 60;
   return m ? `${h} Std. ${m} Min.` : `${h} Std.`;
-}
-
-/**
- * Stand eines Hauses: rot = Lücke, gelb = fiktiv besetzt, beides null = besetzt.
- * Inaktive Konten (`inaktiv`) zählen nicht als Besetzung. Springer auch
- * nicht: sie springen ein, gehören aber nicht zum Stammteam — ein Haus nur
- * mit Springern soll nicht als «Besetzt» durchgehen. Eine offene
- * Springer-Stelle zählt wie jede offene Stelle.
- */
-export function stand(belegt: readonly Belegt[], inaktiv?: ReadonlySet<string>): { rot: string | null; gelb: string | null } {
-  const offen = belegt.filter((b) => b.art === "offen").length;
-  const fiktiv = belegt.filter((b) => b.art === "fiktiv").length;
-  const stamm = belegt.filter((b) => b.funktion !== "springer");
-  const besetzt = stamm.filter((b) => b.art === "fiktiv" || (b.art === "person" && !inaktiv?.has(b.id))).length;
-  const rot = offen > 0
-    ? `${offen} offene ${offen === 1 ? "Stelle" : "Stellen"}`
-    : besetzt === 0 ? "Niemand eingeteilt" : besetzt < 2 ? "Keine Stellvertretung" : null;
-  return { rot, gelb: fiktiv > 0 ? `${fiktiv} fiktiv` : null };
 }
 
 /** Name, der beim Klick die Qualifikationen zeigt. Bewusst kein <button>: aus einem Button lässt sich in Firefox nicht ziehen. */

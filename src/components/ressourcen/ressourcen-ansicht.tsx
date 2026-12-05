@@ -25,13 +25,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Plus, Search, X } from "lucide-react";
+import { FileDown, Loader2, Plus, Search, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { usePermissions } from "@/lib/use-permissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { hatKoordination, istFunktion, type Funktion } from "@/lib/ressourcen/funktionen";
+import { nachHausReihenfolge } from "@/lib/ressourcen/stand";
 import { TOAST } from "@/lib/messages";
 import { PORTAL_ROLLEN_IN } from "@/lib/roles";
 import { RessourcenBrett, stand, type Belegt, type BrettFahrt, type BrettPerson } from "@/components/ressourcen/ressourcen-brett";
@@ -49,7 +50,6 @@ type Ort = {
 
 const ROT = "var(--status-red)";
 const GELB = "var(--status-amber)";
-const REIHENFOLGE = ["barakuba", "bau3", "trafohalle", "querfeld", "gemeinschaftsbank", "palazzo"];
 const SUCHE_SPEICHER = "ressourcen-suche";
 const FILTER_SPEICHER = "ressourcen-nur-luecke";
 const NEU_LEER = { name: "", street: "", zip: "", city: "Basel" };
@@ -79,6 +79,7 @@ export function RessourcenAnsicht() {
   const [fahrten, setFahrten] = useState<Map<string, BrettFahrt>>(new Map());
   const [ladeStand, setLadeStand] = useState(0);
   const [legtAn, setLegtAn] = useState(false);
+  const [pdfLaedt, setPdfLaedt] = useState(false);
   const [suche, setSuche] = useState(() => gespeichert(SUCHE_SPEICHER));
   const [nurLuecke, setNurLuecke] = useState(() => gespeichert(FILTER_SPEICHER) === "1");
   const [neuOffen, setNeuOffen] = useState(false);
@@ -186,8 +187,7 @@ export function RessourcenAnsicht() {
   /** Die sechs Häuser der ersten Skizze zuerst, weitere danach nach Name. */
   const alle = useMemo<Ort[] | null>(() => {
     if (orte === null) return null;
-    const rang = (n: string) => { const i = REIHENFOLGE.findIndex((m) => n.toLowerCase().includes(m)); return i < 0 ? REIHENFOLGE.length : i; };
-    return [...orte].sort((a, b) => rang(a.name) - rang(b.name) || a.name.localeCompare(b.name, "de-CH"));
+    return [...orte].sort(nachHausReihenfolge);
   }, [orte]);
 
   // ─── Schreiben ──────────────────────────────────────────────────────
@@ -270,6 +270,35 @@ export function RessourcenAnsicht() {
     }
   }
 
+  // ─── PDF ────────────────────────────────────────────────────────────
+  /** Lädt die ganze Planung (alle Häuser, unabhängig von Suche und Filter) als PDF herunter. */
+  async function pdfHerunterladen() {
+    if (pdfLaedt) return;
+    setPdfLaedt(true);
+    try {
+      const res = await fetch("/api/ressourcen/planung/pdf", { cache: "no-store" });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: string } | null;
+        TOAST.errorOr(j?.error, "PDF konnte nicht erstellt werden");
+        return;
+      }
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "Ressourcenplanung.pdf";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error("PDF konnte nicht erstellt werden");
+    } finally {
+      setPdfLaedt(false);
+    }
+  }
+
   // ─── Ableitungen ────────────────────────────────────────────────────
   const angelegte = alle ?? [];
   const eintraege = angelegte.flatMap((o) => belegung.get(o.id) ?? []);
@@ -312,8 +341,18 @@ export function RessourcenAnsicht() {
           <Legende farbe={GELB} text="fiktiv" />
           <Legende farbe={ROT} text="offene Stelle" />
         </span>
+        <button
+          type="button"
+          className="kasten kasten-muted ml-auto"
+          disabled={pdfLaedt || alle === null}
+          onClick={() => void pdfHerunterladen()}
+          data-tooltip="Ganze Planung als PDF herunterladen"
+        >
+          {pdfLaedt ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+          {pdfLaedt ? "Wird erstellt …" : "PDF"}
+        </button>
         {darfAnlegen && (
-          <button type="button" className="kasten kasten-red ml-auto" onClick={() => setNeuOffen((v) => !v)} aria-expanded={neuOffen}>
+          <button type="button" className="kasten kasten-red" onClick={() => setNeuOffen((v) => !v)} aria-expanded={neuOffen}>
             {neuOffen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {neuOffen ? "Schliessen" : "Location"}
           </button>
