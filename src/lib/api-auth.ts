@@ -447,12 +447,15 @@ export async function pruefeVertrautesGeraet(userId: string): Promise<"kein_cook
   });
   if (rpcErr || trusted !== true) return "nicht_vertraut";
 
-  // last_seen_at bump — fire-and-forget, blockt die Antwort nicht.
-  void admin
+  // last_seen_at bump. Der Supabase-Builder läuft erst bei then/await — ein
+  // blosses `void builder` schickte die Abfrage nie ab («Zuletzt gesehen» blieb
+  // auf dem Anfragezeitpunkt stehen).
+  await admin
     .from("trusted_devices")
     .update({ last_seen_at: new Date().toISOString() })
     .eq("cookie_token_hash", tokenHash)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .then(() => undefined, () => undefined);
   return "vertraut";
 }
 

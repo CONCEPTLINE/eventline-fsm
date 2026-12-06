@@ -15,14 +15,16 @@
  *   • Wenn abgelaufen (Anfrage älter als 24 h) oder nicht trusted:
  *     Anfrage-Form (Geräte-Name + «Freigabe anfragen»)
  *
- * Regel seit Lohn-Umbau Phase 1: Ein neues Gerät gibt nur der ANDERE Admin
- * oder die Vertretung frei — angemeldet, per Knopf (/geraet-freigabe),
- * innerhalb von 24 h, selbst auf einem vertrauten Gerät. Der Link in der
+ * Regel seit Lohn-Umbau Phase 1: Ein neues Gerät gibt ein Admin oder die
+ * Vertretung frei — angemeldet, per Knopf (/geraet-freigabe), innerhalb von
+ * 24 h, von einem vertrauten Gerät aus. Admins geben ihr eigenes Gerät auch
+ * direkt vom neuen Gerät aus frei (Mischa, 06.12.). Der Link in der
  * Mail gibt nicht schon beim Öffnen frei. Die Seite pollt nicht; nach der
  * Freigabe «Status neu prüfen» bzw. neu laden.
  */
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Shield, ShieldCheck, Clock, Send, Loader2, RefreshCw, AlertTriangle } from "lucide-react";
@@ -34,6 +36,7 @@ interface TrustStatus {
   pending: boolean;
   abgelaufen: boolean;
   deviceName?: string;
+  deviceId?: string;
   gueltigBis?: string | null;
 }
 
@@ -57,6 +60,7 @@ export function TrustedDeviceGate({ children }: { children: ReactNode }) {
         pending: !!json.pending,
         abgelaufen: !!json.abgelaufen,
         deviceName: json.deviceName,
+        deviceId: json.deviceId,
         gueltigBis: json.gueltigBis ?? null,
       });
       // Abgelaufene Anfrage: alten Geräte-Namen für die neue Anfrage vorschlagen.
@@ -149,9 +153,18 @@ export function TrustedDeviceGate({ children }: { children: ReactNode }) {
                 <h2 className="font-semibold">Wartet auf Freigabe</h2>
               </div>
               <p className="text-sm text-muted-foreground">
-                Der andere Admin oder die Vertretung gibt dieses Gerät in der App frei — angemeldet,
-                per Knopf. Danach hat es Zugriff auf Finanzen und Löhne.
+                Ein Admin oder die Vertretung gibt dieses Gerät in der App frei — angemeldet, per Knopf.
+                Admins geben ihr eigenes Gerät direkt hier frei. Danach hat es Zugriff auf Finanzen und Löhne.
               </p>
+              {status.deviceId && (
+                <Link
+                  href={`/geraet-freigabe?id=${encodeURIComponent(status.deviceId)}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Als Admin selbst freigeben
+                </Link>
+              )}
               <div className="text-xs text-muted-foreground space-y-0.5">
                 {status.deviceName && (
                   <p>Geräte-Name: <span className="font-mono">{status.deviceName}</span></p>

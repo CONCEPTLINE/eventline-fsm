@@ -3,8 +3,8 @@
 //   ladeLohnEinstellungen()   Vertretung + «Lauf ab» (Tabelle lohn_einstellungen)
 //   pruefeLohnAenderung()     Vier Augen: eigener Lohn nur durch den anderen
 //                             Admin oder die Vertretung
-//   pruefeGeraetFreigabe()    Gerätefreigabe nur durch den anderen Admin oder
-//                             die Vertretung (nie durch die Person selbst)
+//   pruefeGeraetFreigabe()    Gerätefreigabe durch einen Admin (auch das eigene
+//                             Gerät) oder die Vertretung (nie das eigene)
 //
 // Alle Funktionen nehmen den Admin-Client (service_role) und WERFEN bei
 // Ladefehlern — eine Rechteprüfung, die nicht laden kann, sagt nie «ja».
@@ -121,15 +121,18 @@ export async function pruefeLohnAenderung(admin: SupabaseClient, actorId: string
   });
 }
 
-/** Darf `freigeberId` ein Gerät von `besitzerId` freigeben? null = ja. */
+/** Darf `freigeberId` ein Gerät von `besitzerId` freigeben? null = ja.
+ *  Admins dürfen ihr eigenes neues Gerät selbst freigeben (Mischa, 06.12.) —
+ *  auch direkt vom wartenden Gerät aus (die Route verlangt dann kein schon
+ *  vertrautes Gerät). Die Vertretung braucht fürs eigene Gerät einen Admin. */
 export function geraetFreigabeVerboten(args: {
   freigeberId: string;
   besitzerId: string;
   freigeberIstAdmin: boolean;
   vertretungProfileId: string | null;
 }): string | null {
-  if (args.freigeberId === args.besitzerId) {
-    return "Das eigene Gerät gibt der andere Admin oder die Vertretung frei.";
+  if (args.freigeberId === args.besitzerId && !args.freigeberIstAdmin) {
+    return "Das eigene Gerät gibt ein Admin frei.";
   }
   if (!args.freigeberIstAdmin && args.freigeberId !== args.vertretungProfileId) {
     return "Geräte geben nur Admins oder die Vertretung frei.";

@@ -106,7 +106,8 @@ describe("Vier Augen und Gerätefreigabe", () => {
     expect(lohnAenderungVerboten({ actorId: "y", targetId: P, actorIstAdmin: false, targetHatLohnRecht: false, vertretungProfileId: null })).toBeNull();
   });
   it("Geräte: nie das eigene, nur Admin oder Vertretung", () => {
-    expect(geraetFreigabeVerboten({ freigeberId: P, besitzerId: P, freigeberIstAdmin: true, vertretungProfileId: null })).toMatch(/eigene Gerät/);
+    expect(geraetFreigabeVerboten({ freigeberId: P, besitzerId: P, freigeberIstAdmin: true, vertretungProfileId: null })).toBeNull();
+    expect(geraetFreigabeVerboten({ freigeberId: V, besitzerId: V, freigeberIstAdmin: false, vertretungProfileId: V })).toMatch(/eigene Gerät/);
     expect(geraetFreigabeVerboten({ freigeberId: "x", besitzerId: P, freigeberIstAdmin: true, vertretungProfileId: null })).toBeNull();
     expect(geraetFreigabeVerboten({ freigeberId: V, besitzerId: P, freigeberIstAdmin: false, vertretungProfileId: V })).toBeNull();
     expect(geraetFreigabeVerboten({ freigeberId: "y", besitzerId: P, freigeberIstAdmin: false, vertretungProfileId: V })).toMatch(/nur Admins oder die Vertretung/);

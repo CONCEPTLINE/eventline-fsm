@@ -6,9 +6,10 @@
 //
 // Freigeben darf nur, wer
 //   - angemeldet ist (kein anonymer Mail-Link, nicht in «Ansicht als»),
-//   - NICHT die Person ist, der das Gerät gehört,
-//   - Admin ist oder als Vertretung eingetragen ist (lohn_einstellungen),
-//   - selbst auf einem vertrauten Gerät sitzt,
+//   - Admin ist (auch fürs eigene Gerät) oder als Vertretung eingetragen ist
+//     (lohn_einstellungen; die Vertretung nie fürs eigene Gerät),
+//   - selbst auf einem vertrauten Gerät sitzt (ausser ein Admin gibt sein
+//     eigenes Gerät frei — das geht auch direkt vom neuen Gerät aus),
 // und nur, solange die Anfrage offen und jünger als 24 h ist.
 // Jede Entscheidung steht im Rechte-Protokoll (permission_audit_log).
 // Notweg ohne zweiten Admin: scripts/geraet-notfreigabe.mjs (Mischa).
@@ -64,9 +65,10 @@ export async function GET(request: Request) {
     if (pErr) throw new Error(pErr.message);
     const geraet = await pruefeVertrautesGeraet(auth.user.id);
     const abgelaufen = row.status === "pending" && anfrageAbgelaufen(row);
+    const selbst = row.user_id === auth.user.id;
     let hinderungsgrund: string | null = pruef.verboten;
     if (!hinderungsgrund && auth.isImpersonating) hinderungsgrund = "In «Ansicht als» ist keine Freigabe möglich.";
-    if (!hinderungsgrund && geraet !== "vertraut") hinderungsgrund = "Freigeben geht nur von einem eigenen vertrauten Gerät aus.";
+    if (!hinderungsgrund && !selbst && geraet !== "vertraut") hinderungsgrund = "Freigeben geht nur von einem eigenen vertrauten Gerät aus.";
     if (!hinderungsgrund && row.status !== "pending") hinderungsgrund = row.status === "approved" ? "Schon freigegeben." : "Widerrufen bzw. abgelehnt.";
     if (!hinderungsgrund && abgelaufen) hinderungsgrund = "Die Anfrage ist älter als 24 Stunden — bitte neu anfragen lassen.";
     return NextResponse.json({
@@ -109,7 +111,9 @@ export async function POST(request: Request) {
     if (!row) return NextResponse.json({ success: false, error: "Anfrage nicht gefunden" }, { status: 404 });
     const pruef = await pruefeGeraetFreigabe(admin, auth.user.id, row.user_id);
     if (pruef.verboten) return NextResponse.json({ success: false, error: pruef.verboten }, { status: 403 });
-    if ((await pruefeVertrautesGeraet(auth.user.id)) !== "vertraut") {
+    // Admins geben ihr eigenes Gerät auch direkt vom neuen Gerät aus frei (Mischa, 06.12.).
+    const selbst = row.user_id === auth.user.id;
+    if (!selbst && (await pruefeVertrautesGeraet(auth.user.id)) !== "vertraut") {
       return NextResponse.json({ success: false, error: "Freigeben geht nur von einem eigenen vertrauten Gerät aus." }, { status: 403 });
     }
     if (row.status !== "pending" || row.revoked_at) {
@@ -146,7 +150,7 @@ export async function POST(request: Request) {
       actor_profile_id: auth.user.id,
       action: aktion === "freigeben" ? "device.approved" : "device.rejected",
       target_profile_id: row.user_id,
-      details: { device_id: id, geraet: row.device_name, als: pruef.vertretung ? "vertretung" : "admin" },
+      details: { device_id: id, geraet: row.device_name, als: pruef.vertretung ? "vertretung" : "admin", selbst },
     });
     return NextResponse.json({ success: true, status: aktion === "freigeben" ? "approved" : "revoked" });
   } catch (e) {

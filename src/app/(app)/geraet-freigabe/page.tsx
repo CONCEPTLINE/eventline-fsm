@@ -5,7 +5,7 @@
  * gilt für Finanzen und Löhne.
  *
  * Hierhin führen die Glocke und die Mail an die Admin-Mailbox. Das Öffnen
- * gibt nichts frei: Der ANDERE Admin oder die Vertretung entscheidet hier
+ * gibt nichts frei: Ein Admin (auch fürs eigene Gerät) oder die Vertretung entscheidet hier
  * angemeldet per Knopf, innerhalb von 24 h, selbst auf einem vertrauten
  * Gerät. Ob jemand darf, entscheidet allein der Server
  * (/api/trust/freigabe → darf_freigeben / hinderungsgrund).
@@ -206,9 +206,9 @@ export default function GeraetFreigabePage() {
           ) : null}
 
           <p className="text-xs text-muted-foreground border-t pt-3">
-            Ein neues Gerät gibt nur der andere Admin oder die Vertretung frei — angemeldet, per Knopf,
-            innerhalb von 24 Stunden und selbst auf einem vertrauten Gerät. Der Link in der Mail gibt
-            nicht schon beim Öffnen frei.
+            Ein neues Gerät gibt ein Admin oder die Vertretung frei — angemeldet, per Knopf, innerhalb von
+            24 Stunden. Admins geben ihr eigenes Gerät selbst frei, auch direkt von diesem Gerät aus.
+            Der Link in der Mail gibt nicht schon beim Öffnen frei.
           </p>
         </CardContent>
       </Card>

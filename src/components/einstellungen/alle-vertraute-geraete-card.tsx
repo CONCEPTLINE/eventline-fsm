@@ -202,7 +202,8 @@ export function AlleVertrauteGeraeteCard() {
                 <ul className="divide-y">
                   {g.devices.map((d) => {
                     const eigenes = d.user_id === me;
-                    const entscheidbar = d.status === "pending" && !d.abgelaufen && !eigenes;
+                    // Liste ist Admin-only → das eigene Gerät ist auch entscheidbar.
+                    const entscheidbar = d.status === "pending" && !d.abgelaufen;
                     const gueltigBis = anfrageGueltigBis(d);
                     const freigabe = freigabeText(d);
                     const busy = laeuft?.id === d.id;
@@ -237,7 +238,7 @@ export function AlleVertrauteGeraeteCard() {
                                 : gueltigBis
                                   ? ` · gültig bis ${formatDateTimeFull(gueltigBis.toISOString())}`
                                   : ""}
-                              {eigenes && !d.abgelaufen && " · eigenes Gerät, gibt der andere Admin oder die Vertretung frei"}
+                              {eigenes && !d.abgelaufen && " · eigenes Gerät"}
                             </div>
                           ) : (
                             <div className="text-[11px] text-muted-foreground">

@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
   if ((offen ?? 0) >= MAX_OFFENE_ANFRAGEN) {
     return NextResponse.json({
       success: false,
-      error: `Es sind schon ${offen} Anfragen offen — bitte warten, bis der andere Admin oder die Vertretung entschieden hat.`,
+      error: `Es sind schon ${offen} Anfragen offen — bitte warten, bis ein Admin oder die Vertretung entschieden hat.`,
     }, { status: 429 });
   }
 
@@ -188,8 +188,8 @@ export async function POST(request: NextRequest) {
         inhaltHtml: `
           <p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#444">
             <strong>${escapeHtml(userLabel)}</strong> möchte ein neues Gerät für Finanzen und Löhne nutzen.
-            Freigeben kann nur der andere Admin oder die Vertretung — angemeldet in der App, per Knopf,
-            innerhalb von ${ANFRAGE_GUELTIG_STUNDEN} Stunden. Das Öffnen dieses Links gibt noch nichts frei.
+            Freigeben kann ein Admin (auch das eigene Gerät) oder die Vertretung — angemeldet in der App,
+            per Knopf, von einem schon vertrauten Gerät aus, innerhalb von ${ANFRAGE_GUELTIG_STUNDEN} Stunden. Das Öffnen dieses Links gibt noch nichts frei.
           </p>
           <table style="border-collapse:collapse;margin:16px 0;font-size:13px;color:#444">
             <tr><td style="padding:4px 12px 4px 0;color:#888">Geräte-Name</td><td><strong>${escapeHtml(device_name)}</strong></td></tr>
