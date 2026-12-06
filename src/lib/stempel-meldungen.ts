@@ -176,16 +176,16 @@ export function stempelMeldung(e: DbFehlerLike | null | undefined, o: MeldungOpt
       return `Dieser Stempel dauert über ${LANG_STUNDEN} Stunden — bitte die Endzeit prüfen. Stimmt sie, braucht es eine Begründung.`;
     case "antrag": {
       const ab = datumAusSperre(msg);
-      return `Der Monat ist schon abgerechnet${ab ? ` (ab ${ab})` : ""} — Stempel ändern geht nur noch per Antrag über die Lohnverwaltung.${ticket ? ` Bitte ${TICKET} erfassen.` : ""}`;
+      return `Der Monat ist schon abgerechnet${ab ? ` (ab ${ab})` : ""} — Stempel ändern geht nur noch als Nachtrag über die Lohnverwaltung (mit dem nächsten Lohn ausbezahlt).${ticket ? ` Bitte ${TICKET} erfassen.` : ""}`;
     }
     case "nicht_loeschbar":
-      return "Stempel in abgerechneten Monaten lassen sich nicht löschen — nur die Lohnverwaltung per Antrag.";
+      return "Stempel in abgerechneten Monaten löscht nur die Lohnverwaltung (als Nachtrag).";
     case "ticket_gesperrt":
-      return "Monat abgerechnet — nur die Lohnverwaltung per Antrag.";
+      return "Monat abgerechnet — nur die Lohnverwaltung (als Nachtrag).";
     case "gesperrt": {
       const gesperrt = o.zeitpunkt === undefined || isTimeEntryLocked(o.zeitpunkt);
       if (!gesperrt) return "Keine Berechtigung — vom Server abgelehnt.";
-      return `${TIME_ENTRY_LOCK_MESSAGE} — Änderungen nur noch per Antrag über die Lohnverwaltung.${ticket ? ` Bitte ${TICKET} erfassen.` : ""}`;
+      return `${TIME_ENTRY_LOCK_MESSAGE} — Änderungen nur noch als Nachtrag über die Lohnverwaltung.${ticket ? ` Bitte ${TICKET} erfassen.` : ""}`;
     }
     case "berechtigung":
       return "Keine Berechtigung — vom Server abgelehnt.";
@@ -351,5 +351,5 @@ export async function istStempelGesperrt(admin: SupabaseClient, zeitpunkte: (str
 
 /** Ausstempeln eines offenen Stempels aus einem abgerechneten Monat. */
 export function endeGesperrtMeldung(clockIn: string, jetzt: Date = new Date()): string {
-  return `Monat abgerechnet — dein Stempel seit ${stempelTag(clockIn, jetzt)} ${stempelZeit(clockIn)} lässt sich nicht mehr ausstempeln. Das Ende setzt die Lohnverwaltung per Antrag: bitte ${TICKET} mit der Endzeit erfassen.`;
+  return `Monat abgerechnet — dein Stempel seit ${stempelTag(clockIn, jetzt)} ${stempelZeit(clockIn)} lässt sich nicht mehr ausstempeln. Das Ende setzt die Lohnverwaltung als Nachtrag (mit dem nächsten Lohn ausbezahlt): bitte ${TICKET} mit der Endzeit erfassen.`;
 }

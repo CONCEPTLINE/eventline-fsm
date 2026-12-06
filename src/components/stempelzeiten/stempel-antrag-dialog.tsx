@@ -6,9 +6,9 @@
  *
  * Für Personen mit Lohnrecht (lohn:manage) auf einem vertrauten Gerät:
  * POST /api/hr/stempel-antrag. Offene Monate ändert der Server direkt;
- * abgerechnete Monate nur per ANTRAG mit Begründung, den eine zweite Person
- * (anderer Admin oder Vertretung) innert 24 h bestätigt — gleiche Wortwahl
- * wie ANTRAG_HINWEIS_LOHN (src/lib/lohn/aenderungen.ts).
+ * abgerechnete Monate als NACHTRAG mit Begründung (Migration 404) — der
+ * Unterschied wird mit dem nächsten Lohn ausbezahlt (NACHTRAG_HINWEIS in
+ * src/lib/lohn/aenderungen.ts).
  */
 
 import { useState } from "react";
@@ -34,12 +34,12 @@ export type AntragZiel =
   | { op: "update" | "delete"; stempel: AntragStempel; personName: string | null };
 
 const HINWEIS =
-  "Betrifft die Änderung abgerechnete Monate, wird sie beantragt: wirksam, wenn eine zweite Person (anderer Admin oder Vertretung) innert 24 h auf einem vertrauten Gerät bestätigt. Danach schlägt das System Korrekturfassungen vor.";
+  "Betrifft die Änderung einen abgerechneten Monat, wird sie als Nachtrag gespeichert: Der Stempel behält sein Datum, der Unterschied wird mit dem nächsten Lohn ausbezahlt.";
 
 interface Props {
   ziel: AntragZiel;
   onClose: () => void;
-  /** Nach Erfolg (direkt geändert oder Antrag gestellt) — Liste neu laden. */
+  /** Nach Erfolg (direkt oder als Nachtrag) — Liste neu laden. */
   onErledigt: () => void;
 }
 
@@ -56,13 +56,13 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
   const [begruendung, setBegruendung] = useState("");
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [antragNoetig, setAntragNoetig] = useState(false);
+  const [nachtragNoetig, setNachtragNoetig] = useState(false);
 
   const loeschen = ziel.op === "delete";
   const von = vonDatum && vonZeit ? zuerichZuIso(vonDatum, vonZeit) : null;
   const bis = bisDatum && bisZeit ? zuerichZuIso(bisDatum, bisZeit) : null;
   const lang = !loeschen && !!von && !!bis && istLang(von, bis);
-  const gesperrt = antragNoetig || (alt ? isTimeEntryLocked(alt.clockIn) : false) || (!loeschen && !!von && isTimeEntryLocked(von));
+  const gesperrt = nachtragNoetig || (alt ? isTimeEntryLocked(alt.clockIn) : false) || (!loeschen && !!von && isTimeEntryLocked(von));
   const wer = ziel.personName ?? "diese Person";
 
   function pruefen(): string | null {
@@ -76,7 +76,7 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
     if (bis && Date.parse(bis) > Date.now()) return "Das Ende liegt in der Zukunft.";
     if (ziel.op === "insert" && !beschreibung.trim()) return "Beschreibung fehlt (was wurde gearbeitet?).";
     if (lang && !langBegruendung.trim()) return `Über ${LANG_STUNDEN} Stunden: Begründung zum langen Stempel fehlt.`;
-    if (gesperrt && begruendung.trim().length < 10) return "Begründung für den Antrag fehlt (mindestens 10 Zeichen).";
+    if (gesperrt && begruendung.trim().length < 10) return "Begründung für den Nachtrag fehlt (mindestens 10 Zeichen).";
     return null;
   }
 
@@ -115,17 +115,14 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
         body: JSON.stringify(body),
       });
       const json = (await res.json().catch(() => null)) as { success?: boolean; mode?: string; meldung?: string; error?: string; message?: string } | null;
-      if (json?.success && json.mode === "antrag") {
-        toast.success("Antrag gestellt", { description: json.meldung, duration: 10000 });
-        onErledigt();
-        return;
-      }
       if (json?.success) {
-        toast.success(loeschen ? "Stempel gelöscht" : ziel.op === "insert" ? "Stempel nachgetragen" : "Stempel geändert");
+        const titel = loeschen ? "Stempel gelöscht" : ziel.op === "insert" ? "Stempel nachgetragen" : "Stempel geändert";
+        if (json.mode === "nachtrag") toast.success(titel, { description: json.meldung, duration: 8000 });
+        else toast.success(titel);
         onErledigt();
         return;
       }
-      if (json?.mode === "begruendung_noetig") setAntragNoetig(true);
+      if (json?.mode === "begruendung_noetig") setNachtragNoetig(true);
       const text = json?.message ?? json?.error ?? "Speichern fehlgeschlagen";
       setFehler(text);
       toast.error(text, { duration: 8000 });
@@ -187,7 +184,7 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
 
       <div className="space-y-1">
         <p className="ml-1 text-[11px] font-medium text-muted-foreground">
-          Begründung{gesperrt ? " für den Antrag *" : " (nur nötig, wenn der Monat abgerechnet ist)"}
+          Begründung{gesperrt ? " für den Nachtrag *" : " (nur nötig, wenn der Monat abgerechnet ist)"}
         </p>
         <textarea
           value={begruendung}
@@ -204,7 +201,7 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
         ? "bg-amber-50 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100"
         : "bg-muted/40 text-muted-foreground"}`}
       >
-        {gesperrt ? "Monat abgerechnet. " : ""}{HINWEIS}
+        {gesperrt ? "Monat schon abgerechnet. " : ""}{HINWEIS}
       </p>
 
       {fehler && <p className="text-sm font-medium text-red-600 dark:text-red-400" role="alert">{fehler}</p>}
@@ -213,7 +210,7 @@ export function StempelAntragDialog({ ziel, onClose, onErledigt }: Props) {
         <button type="button" onClick={onClose} disabled={busy} className="kasten flex-1">Abbrechen</button>
         <button type="button" onClick={senden} disabled={busy} className={`kasten flex-1 ${loeschen ? "kasten-red" : "kasten-green"}`}>
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {busy ? "Wird gesendet…" : gesperrt ? "Antrag stellen" : loeschen ? "Löschen" : "Speichern"}
+          {busy ? "Wird gespeichert…" : gesperrt ? "Als Nachtrag speichern" : loeschen ? "Löschen" : "Speichern"}
         </button>
       </div>
     </Modal>

@@ -2,12 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { pruefeVertrautesGeraet, requirePermission } from "@/lib/api-auth";
+import { requirePermission } from "@/lib/api-auth";
 import { logError } from "@/lib/log";
 import { isUuid } from "@/lib/search-escape";
-import { ladePersonRecht } from "@/lib/lohn/zugriff";
 import { ladeName } from "@/lib/lohn/rechte-antraege";
-import { aendereLohndaten, ANTRAG_HINWEIS_LOHN, type Operation } from "@/lib/lohn/aenderungen";
+import { aendereLohndaten, NACHTRAG_HINWEIS, type Operation } from "@/lib/lohn/aenderungen";
 import { istLangerStempel } from "@/lib/lohn/stempel-pruefung";
 import {
   findeUeberlappung,
@@ -32,11 +31,10 @@ import type { TicketDataStempelAenderung } from "@/types";
 // werden nicht via Ein-Klick approved (koennten aber trivial erweitert
 // werden).
 //
-// Optional Body: { corrected_job_id?, resolution_note?, als_antrag?, begruendung? }
+// Optional Body: { corrected_job_id?, resolution_note? }
 //   - corrected_job_id: analog SearchableSelect im Detail — UUID oder
 //     "ANDERE_ARBEIT". NULL/omitted → apply_ticket nutzt data.job_id.
 //   - resolution_note: optionale Notiz an den Ersteller.
-//   - als_antrag + begruendung: Monat abgerechnet → Lohn-Antrag (s. u.).
 //
 // Permission: tickets:manage (Admin passt via has_permission durch).
 // Die apply_ticket-RPC prueft SELBST nochmal — der Wrapper hier ist die
@@ -46,14 +44,12 @@ import type { TicketDataStempelAenderung } from "@/types";
 //   * Ueberschneidung mit einem anderen Stempel der Person → 409 Klartext
 //     (gilt auch vor Migration 368).
 //   * Monat abgerechnet (Sperre 5. des Folgemonats, Migration 214/367)
-//     → nie direkt aendern. Hat die genehmigende Person Lohnrecht
-//     + vertrautes Geraet: 423 code «antrag_noetig» → mit { als_antrag,
-//     begruendung } (Begruendung = Ticket-Grund, ergaenzbar) wird ein
-//     Lohn-Antrag gestellt (Vier Augen, aendereLohndaten), das Ticket ist
-//     erledigt (data.lohn_antrag_id). Sonst 423 code «gesperrt»: «Monat
-//     abgerechnet — nur die Lohnverwaltung per Antrag.»
+//     → genehmigen wie sonst; die Aenderung laeuft als NACHTRAG ueber die
+//     Aenderungsstelle (aendereLohndaten, Migration 404; Mischa 06.12.2026):
+//     Stempel behaelt sein Datum, LINERA flow zahlt den Unterschied mit dem
+//     naechsten Lohn aus. Begruendung = Ticket-Nummer + Grund.
 //   * Ergebnis ueber 16 h: apply_ticket setzt keine lang_begruendung → der
-//     Stempel geht ueber die Aenderungsstelle (direkt) mit dem Ticket-Grund
+//     Stempel geht ebenfalls ueber die Aenderungsstelle mit dem Ticket-Grund
 //     als Begruendung.
 //   * Fehler von apply_ticket → Klartext (src/lib/stempel-meldungen.ts).
 //   * Doppelklick / zwei Admins gleichzeitig: das Ticket wird VOR dem
@@ -64,8 +60,6 @@ import type { TicketDataStempelAenderung } from "@/types";
 interface Body {
   corrected_job_id?: unknown;
   resolution_note?: unknown;
-  als_antrag?: unknown;
-  begruendung?: unknown;
 }
 
 interface AltStempel {
@@ -80,13 +74,11 @@ interface AltStempel {
 
 type Daten = TicketDataStempelAenderung & { project_id?: string; beschreibung?: string; grund?: string; lohn_antrag_id?: string };
 
-const GESPERRT = "Monat abgerechnet — nur die Lohnverwaltung per Antrag.";
-
 const ZEIT = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const zeit = (iso: string | null) => (iso ? ZEIT.format(new Date(iso)) : "offen");
 
 /** Operationen wie apply_ticket (Migration 213/215), fuer den Weg ueber die
- *  Aenderungsstelle (Antrag bzw. > 16 h). */
+ *  Aenderungsstelle (Nachtrag bzw. > 16 h). */
 function baueOperation(
   ticketId: string,
   ticketUser: string,
@@ -245,92 +237,33 @@ export async function POST(
   const ticketNr = formatTicketNumber(existing.ticket_number as number);
   const lang = istLangerStempel(neuVon, neuBis);
 
-  // --- Monat abgerechnet: nur per Antrag ------------------------------------
-  if (gesperrt) {
-    const [recht, geraet] = await Promise.all([
-      ladePersonRecht(admin, auth.user.id).catch(() => null),
-      pruefeVertrautesGeraet(auth.user.id),
-    ]);
-    if (!recht?.hatLohnRecht) {
-      return NextResponse.json({ success: false, code: "gesperrt", antrag_moeglich: false, error: GESPERRT }, { status: 423 });
-    }
-    if (geraet !== "vertraut" || auth.isImpersonating) {
-      return NextResponse.json(
-        { success: false, code: "gesperrt", antrag_moeglich: false, error: `${GESPERRT} Anträge nur auf einem vertrauten Gerät.` },
-        { status: 423 },
-      );
-    }
-    if (body?.als_antrag !== true) {
-      return NextResponse.json(
-        { success: false, code: "antrag_noetig", antrag_moeglich: true, error: "Monat abgerechnet — Genehmigen geht nur noch als Lohn-Antrag.", begruendung: grund },
-        { status: 423 },
-      );
-    }
-    const begruendung = typeof body?.begruendung === "string" && body.begruendung.trim() ? body.begruendung.trim() : grund;
-    const akteurName = await ladeName(admin, auth.user.id);
-    const operation = baueOperation(id, existing.created_by as string, d, alt, correctedJobId, lang ? `Ticket ${ticketNr}: ${grund}` : null);
-    const antragNotiz = [resolutionNote, "Als Lohn-Antrag gestellt — die Änderung wird wirksam, sobald eine zweite Person (anderer Admin oder Vertretung) bestätigt."].filter(Boolean).join("\n");
-    if (!(await beanspruchen(admin, id, auth.user.id, antragNotiz))) return schonWeg(admin, id, existing.ticket_number);
+  // --- Monat abgerechnet (Nachtrag) oder ueber 16 h: ueber die Aenderungsstelle
+  if (gesperrt || lang) {
+    const notiz = gesperrt
+      ? [resolutionNote, "Monat schon abgerechnet — die Stunden werden mit dem nächsten Lohn ausbezahlt."].filter(Boolean).join("\n")
+      : resolutionNote;
+    if (!(await beanspruchen(admin, id, auth.user.id, notiz))) return schonWeg(admin, id, existing.ticket_number);
     try {
       const r = await aendereLohndaten(admin, {
-        operationen: [operation],
-        bereich: "stempel",
-        profileId: personId,
-        zielName: person,
-        beschreibung: `Ticket ${ticketNr} «Stempel-Änderung» (${person}): ${alt ? `Korrektur ${zeit(alt.clock_in)} – ${zeit(alt.clock_out)} → ` : "Nachtrag "}${zeit(neuVon)} – ${zeit(neuBis)}`,
-        begruendung,
+        operationen: [baueOperation(id, existing.created_by as string, d, alt, correctedJobId, lang ? `Ticket ${ticketNr}: ${grund || "ohne Grund"}` : null)],
+        begruendung: `Ticket ${ticketNr} «Stempel-Änderung»: ${grund || "ohne Grund"}`,
         akteurId: auth.user.id,
-        akteurName,
+        akteurName: await ladeName(admin, auth.user.id),
       });
       if (r.modus === "begruendung_noetig") {
+        // Kommt nicht vor (Begruendung oben ist immer lang genug) — sicher ist sicher.
         await freigeben(admin, id, auth.user.id);
-        return NextResponse.json(
-          { success: false, code: "begruendung_noetig", antrag_moeglich: true, error: "Begründung fehlt (mindestens 10 Zeichen) — dann wird ein Antrag gestellt.", begruendung: grund },
-          { status: 409 },
-        );
+        return NextResponse.json({ success: false, error: r.meldung }, { status: 409 });
       }
-      // Antrag am Ticket vermerken (direkt = Sperre inzwischen weg: normale Notiz).
-      const { error: upErr } = await admin
-        .from("tickets")
-        .update(r.modus === "antrag" ? { data: { ...d, lohn_antrag_id: r.antragId } } : { resolution_note: resolutionNote })
-        .eq("id", id);
-      if (upErr) logError("api.tickets.approve.vermerk", upErr, { ticketId: id });
       return NextResponse.json({
         success: true,
         mode: r.modus,
         ticket_number: existing.ticket_number,
-        meldung: r.modus === "antrag" ? ANTRAG_HINWEIS_LOHN : undefined,
+        meldung: r.modus === "nachtrag" ? NACHTRAG_HINWEIS : undefined,
       });
     } catch (e) {
       await freigeben(admin, id, auth.user.id);
-      logError("api.tickets.approve.antrag", e, { userId: auth.user.id, ticketId: id });
-      const m = e instanceof Error ? e.message : String(e);
-      return NextResponse.json({ success: false, error: await stempelFehlerText(admin, { message: m }, { person, sonst: m }) }, { status: 400 });
-    }
-  }
-
-  // --- Ueber 16 h: mit Ticket-Grund als Begruendung (apply_ticket kennt sie nicht)
-  if (lang) {
-    if (!(await beanspruchen(admin, id, auth.user.id, resolutionNote))) return schonWeg(admin, id, existing.ticket_number);
-    try {
-      const r = await aendereLohndaten(admin, {
-        operationen: [baueOperation(id, existing.created_by as string, d, alt, correctedJobId, `Ticket ${ticketNr}: ${grund || "ohne Grund"}`)],
-        bereich: "stempel",
-        profileId: personId,
-        zielName: person,
-        beschreibung: `Ticket ${ticketNr} «Stempel-Änderung» (${person})`,
-        begruendung: null,
-        akteurId: auth.user.id,
-        akteurName: await ladeName(admin, auth.user.id),
-      });
-      if (r.modus !== "direkt") {
-        await freigeben(admin, id, auth.user.id);
-        return NextResponse.json({ success: false, code: "gesperrt", error: GESPERRT }, { status: 423 });
-      }
-      return NextResponse.json({ success: true, ticket_number: existing.ticket_number });
-    } catch (e) {
-      await freigeben(admin, id, auth.user.id);
-      logError("api.tickets.approve.lang", e, { userId: auth.user.id, ticketId: id });
+      logError("api.tickets.approve.nachtrag", e, { userId: auth.user.id, ticketId: id });
       const m = e instanceof Error ? e.message : String(e);
       return NextResponse.json(
         { success: false, error: await stempelFehlerText(admin, { message: m }, { userId: personId, von: neuVon, bis: neuBis, ohneId: alt?.id ?? null, person, sonst: "Genehmigen fehlgeschlagen" }) },

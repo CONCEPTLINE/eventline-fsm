@@ -622,7 +622,7 @@ export async function notifyStempelMonatsende(
     ? `Deine Stempel vom ${liste.slice(0, -1).join(", ")} und ${liste[liste.length - 1]} laufen noch.`
     : `Dein Stempel vom ${liste[0]} läuft noch.`;
   const monatName = args.monatLabel.split(" ")[0];
-  const text = `${was} Bitte bis am ${args.fristText} ausstempeln (mit der richtigen Endzeit) — am ${args.sperreText} wird der ${monatName} abgeschlossen. Danach geht eine Korrektur nur noch per Antrag.`;
+  const text = `${was} Bitte bis am ${args.fristText} ausstempeln (mit der richtigen Endzeit) — am ${args.sperreText} wird der ${monatName} abgeschlossen. Danach wird eine Korrektur erst mit dem nächsten Lohn ausbezahlt.`;
   const title = `Stempel ${args.monatLabel} noch offen`;
   return deliver(client, [args.userId], "stempel_reminder", {
     title,

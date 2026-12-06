@@ -1,21 +1,18 @@
 // Änderungen an Stempeln (time_entries) gesperrter Monate.
 //
 // Jede Änderung läuft über die DB-Funktion lohn_aenderung_direkt (alles oder
-// nichts, Protokoll alt/neu/wer per Trigger, Migration 364). Betrifft sie
-// abgerechnete (gesperrte) Monate, bricht der Sperr-Trigger ab — dann stellt
-// der Server einen ANTRAG mit Begründung, den eine zweite Person (anderer
-// Admin oder die Vertretung) auf einem vertrauten Gerät innert 24 h bestätigt
-// (gleiches Muster wie rechte_antraege). Trust flow sieht die Änderung über
-// /api/flow/stempel (nachtraeglich_geaendert). Lohnzeilen, Firmensätze,
+// nichts, Migration 364). Betrifft sie abgerechnete (gesperrte) Monate, bricht
+// der Sperr-Trigger ab — dann bucht der Server sie als NACHTRAG
+// (lohn_nachtrag_ausfuehren, Migration 404; Mischa 06.12.2026): direkt, mit
+// Begründung und Protokoll (quelle 'nachtrag'), ohne zweite Person. Der Stempel
+// behält sein Datum, die alte Abrechnung bleibt; LINERA flow sieht die Änderung
+// über /api/flow/stempel (nachtraeglich_geaendert) und zahlt den Unterschied
+// im nächsten offenen Lohnmonat aus. Ältere, noch offene Anträge
+// (lohn_aenderungs_antraege) werden weiter unten bestätigt/abgelehnt. Lohnzeilen, Firmensätze,
 // Anstellungen und Zusatzposten führt seit November 2026 Trust flow
 // (Lohn-Abbau 11.11.2026, Migration 389).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { notifySystem } from "@/lib/notification-service";
-import { recipientsWithPermission } from "@/lib/notification-recipients";
-import { logError } from "@/lib/log";
-import { LOHN_RECHT } from "./zugriff";
-import { rechteAntraegeHref } from "@/lib/antraege-links";
 
 export type LohnTabelle = "time_entries";
 
@@ -30,43 +27,28 @@ export type Bereich = "stempel";
 
 export type AenderungsErgebnis =
   | { modus: "direkt"; ids: (string | null)[] }
-  | { modus: "antrag"; antragId: string; gueltigBis: string; betrifftAb: string | null }
+  | { modus: "nachtrag"; ids: (string | null)[]; betrifftAb: string | null }
   | { modus: "begruendung_noetig"; meldung: string; betrifftAb: string | null };
 
-/** Meldung des Sperr-Triggers (Migration 364). */
-const SPERRE = /nur per Antrag/;
+/** Meldungen der Sperre: Sperr-Trigger (Migration 364) bzw. Löschschutz (367). */
+const SPERRE = /nur per Antrag|in abgerechneten Monaten sind nicht löschbar/;
 
-const BEREICH_TEXT: Record<Bereich, string> = {
-  stempel: "Stempel",
-};
+export const NACHTRAG_HINWEIS =
+  "Monat schon abgerechnet — als Nachtrag gespeichert. Der Unterschied wird mit dem nächsten Lohn ausbezahlt.";
 
-export const ANTRAG_HINWEIS_LOHN =
-  "Die Änderung betrifft abgerechnete Monate — beantragt. Sie wird wirksam, wenn eine zweite Person (anderer Admin oder Vertretung) innert 24 h auf einem vertrauten Gerät bestätigt.";
+export const NACHTRAG_BEGRUENDUNG_NOETIG =
+  "Der Stempel liegt in einem abgerechneten Monat — die Änderung wird als Nachtrag mit dem nächsten Lohn ausbezahlt. Bitte eine Begründung angeben (mindestens 10 Zeichen).";
 
 function datumAusMeldung(m: string): string | null {
   const t = /\(ab (\d{2})\.(\d{2})\.(\d{4})\)/.exec(m);
   return t ? `${t[3]}-${t[2]}-${t[1]}` : null;
 }
 
-async function melde(admin: SupabaseClient, titel: string, text: string, ohne: string | null) {
-  try {
-    const empfaenger = (await recipientsWithPermission(admin, LOHN_RECHT)).filter((id) => id !== ohne);
-    if (empfaenger.length === 0) return;
-    await notifySystem(admin, { recipients: empfaenger, title: titel, message: text, link: rechteAntraegeHref() });
-  } catch (e) {
-    logError("lohn.aenderung.meldung", e);
-  }
-}
-
-/** Ändern — direkt, oder (abgerechnete Monate) als Antrag mit Begründung. */
+/** Ändern — direkt, oder (abgerechnete Monate) als Nachtrag mit Begründung. */
 export async function aendereLohndaten(
   admin: SupabaseClient,
   a: {
     operationen: Operation[];
-    bereich: Bereich;
-    profileId: string | null;
-    zielName: string | null;
-    beschreibung: string;
     begruendung: string | null;
     akteurId: string;
     akteurName: string | null;
@@ -83,28 +65,16 @@ export async function aendereLohndaten(
   const betrifftAb = datumAusMeldung(error.message);
   const begruendung = (a.begruendung ?? "").trim();
   if (begruendung.length < 10) {
-    return { modus: "begruendung_noetig", meldung: error.message, betrifftAb };
+    return { modus: "begruendung_noetig", meldung: NACHTRAG_BEGRUENDUNG_NOETIG, betrifftAb };
   }
-  const { data: antrag, error: insErr } = await admin
-    .from("lohn_aenderungs_antraege")
-    .insert({
-      bereich: a.bereich,
-      profile_id: a.profileId,
-      ziel_name: a.zielName,
-      beschreibung: a.beschreibung,
-      begruendung,
-      operationen: a.operationen,
-      betrifft_ab: betrifftAb,
-      beantragt_von: a.akteurId,
-      beantragt_von_name: a.akteurName,
-    })
-    .select("id, gueltig_bis")
-    .single();
-  if (insErr || !antrag) throw new Error(`Antrag konnte nicht gespeichert werden: ${insErr?.message ?? "keine Antwort"}`);
-  // Meldung auch als Push (Sperrbildschirm): ohne Beträge und Begründung — Details nur im Reiter.
-  await melde(admin, "Lohndaten: Antrag wartet auf Bestätigung",
-    `${a.akteurName ?? "Jemand"} beantragt eine Änderung (${BEREICH_TEXT[a.bereich]}${a.zielName ? `, ${a.zielName}` : ""}) — Details und Bestätigen unter Freigaben › Rechte & Lohndaten.`, a.akteurId);
-  return { modus: "antrag", antragId: antrag.id as string, gueltigBis: antrag.gueltig_bis as string, betrifftAb };
+  const { data: ids, error: nErr } = await admin.rpc("lohn_nachtrag_ausfuehren", {
+    p_operationen: a.operationen,
+    p_akteur: a.akteurId,
+    p_akteur_name: a.akteurName,
+    p_grund: begruendung,
+  });
+  if (nErr) throw new Error(nErr.message);
+  return { modus: "nachtrag", ids: (ids as (string | null)[]) ?? [], betrifftAb };
 }
 
 export interface AntragZeile {

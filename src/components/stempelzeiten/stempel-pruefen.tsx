@@ -137,7 +137,7 @@ export function StempelPruefen() {
         {aktuell?.gesperrt && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full bg-muted text-foreground/80 ring-1 ring-border">
             <Lock className="h-3 w-3" />
-            gesperrt seit {tagMonat(aktuell.sperrt_ab)} – Änderungen nur per Antrag
+            gesperrt seit {tagMonat(aktuell.sperrt_ab)} – Änderungen als Nachtrag (nächster Lohn)
           </span>
         )}
         <p className="text-sm text-muted-foreground md:ml-auto">Stunden des Teams vor der Lohnabrechnung in LINERA flow.</p>
@@ -304,7 +304,7 @@ function PruefDialog({ person, monatText, gesperrt, onClose, onGeaendert }: {
     if (!j) return;
     if (j.mode === "begruendung_noetig") { setMeldung(String(j.meldung ?? "Begründung nötig")); return; }
     if (!j.success) { toast.error(fehlerText(j, "Ende konnte nicht gesetzt werden")); return; }
-    toast.success(j.mode === "antrag" ? String(j.meldung ?? "Antrag gestellt — die zweite Person bestätigt ihn unter Freigaben") : "Ende gesetzt");
+    toast.success("Ende gesetzt", j.mode === "nachtrag" ? { description: String(j.meldung ?? "Als Nachtrag gespeichert — mit dem nächsten Lohn ausbezahlt."), duration: 8000 } : undefined);
     setEndeFuer(null);
     onGeaendert();
   }
@@ -335,7 +335,7 @@ function PruefDialog({ person, monatText, gesperrt, onClose, onGeaendert }: {
                         <ZeitFeld value={endeZeit} onChange={setEndeZeit} className="h-8 w-[80px] text-xs" disabled={!!busy} />
                         <span className="text-[11px] text-muted-foreground">Ende</span>
                       </div>
-                      <Input value={begruendung} onChange={(e) => setBegruendung(e.target.value)} placeholder={gesperrt ? "Begründung des Antrags (Pflicht, z. B. «laut Einsatzplan bis 23:00»)" : "Begründung (optional)"} maxLength={500} className="h-8 text-xs" disabled={!!busy} />
+                      <Input value={begruendung} onChange={(e) => setBegruendung(e.target.value)} placeholder={gesperrt ? "Begründung des Nachtrags (Pflicht, z. B. «laut Einsatzplan bis 23:00»)" : "Begründung (optional)"} maxLength={500} className="h-8 text-xs" disabled={!!busy} />
                       {endeDatum && endeZeit && new Date(toLocalIsoString(endeDatum, endeZeit)).getTime() - new Date(s.clockIn).getTime() > 16 * 3600_000 && (
                         <Input value={langBegruendung} onChange={(e) => setLangBegruendung(e.target.value)} placeholder="Warum über 16 Stunden? (Pflicht)" maxLength={500} className="h-8 text-xs" disabled={!!busy} />
                       )}
@@ -344,10 +344,10 @@ function PruefDialog({ person, monatText, gesperrt, onClose, onGeaendert }: {
                         <button type="button" onClick={() => setEndeFuer(null)} disabled={!!busy} className="kasten kasten-muted text-xs">Abbrechen</button>
                         <button type="button" onClick={() => void endeSetzen(s)} disabled={!!busy} className="kasten kasten-blue text-xs">
                           {busy === `ende-${s.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                          {gesperrt ? "Antrag stellen" : "Ende speichern"}
+                          {gesperrt ? "Als Nachtrag speichern" : "Ende speichern"}
                         </button>
                       </div>
-                      {gesperrt && <p className="text-[10px] text-muted-foreground">Der Monat ist gesperrt — die Änderung bestätigt eine zweite Person unter Freigaben (Vier Augen).</p>}
+                      {gesperrt && <p className="text-[10px] text-muted-foreground">Der Monat ist abgerechnet — die Änderung wird als Nachtrag mit dem nächsten Lohn ausbezahlt.</p>}
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
@@ -357,7 +357,7 @@ function PruefDialog({ person, monatText, gesperrt, onClose, onGeaendert }: {
                         </button>
                       )}
                       <button type="button" onClick={() => endeOeffnen(s)} disabled={!!busy} className="kasten kasten-muted text-xs">
-                        {gesperrt ? "Ende per Antrag setzen" : "Ende setzen"}
+                        {gesperrt ? "Ende als Nachtrag setzen" : "Ende setzen"}
                       </button>
                     </div>
                   )}

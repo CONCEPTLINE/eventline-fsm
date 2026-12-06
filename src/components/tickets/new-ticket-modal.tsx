@@ -604,8 +604,8 @@ export function NewTicketModal({ open, onClose, onCreated, initialType, initialD
       if (Date.parse(zurichDatetimeLocalToIso(stempel.neu_end)) < Date.parse(zurichDatetimeLocalToIso(stempel.neu_start))) {
         return "Das Ende liegt vor dem Start";
       }
-      // Abgerechnete Monate blockieren nicht mehr (Lohn-Umbau Phase 4): die
-      // Lohnverwaltung genehmigt solche Tickets als Lohn-Antrag (Vier Augen).
+      // Abgerechnete Monate blockieren nicht: das Genehmigen bucht einen
+      // Nachtrag, ausbezahlt mit dem naechsten Lohn (Migration 404).
       // Kontext-Pflichtfelder — je nach Segment-Toggle.
       if (stempelContext === "auftrag" && stempelMode === "vergessen" && !stempel.job_id) return "Auftrag auswählen";
       if (stempelContext === "projekt" && !stempel.project_id) return "Projekt auswählen";
@@ -1142,7 +1142,7 @@ export function NewTicketModal({ open, onClose, onCreated, initialType, initialD
               </div>
 
               {/* Abgerechneter Monat (alter Eintrag oder neuer Start): Ticket geht,
-                  die Lohnverwaltung genehmigt es als Lohn-Antrag (Phase 4). */}
+                  Genehmigen bucht einen Nachtrag (naechster Lohn). */}
               {(() => {
                 const altBeginn = stempelMode === "korrektur" ? timeEntries.find((e) => e.id === stempel.time_entry_id)?.clock_in ?? initialData?.clockIn : null;
                 const gesperrt = (altBeginn ? isTimeEntryLocked(altBeginn) : false)
@@ -1156,8 +1156,8 @@ export function NewTicketModal({ open, onClose, onCreated, initialType, initialD
                     <div className="text-xs text-amber-800 dark:text-amber-200 space-y-0.5">
                       {gesperrt && (
                         <p>
-                          <span className="font-semibold">Monat abgerechnet</span> — die Lohnverwaltung setzt die
-                          Änderung per Antrag (eine zweite Person bestätigt). Das kann etwas dauern.
+                          <span className="font-semibold">Monat schon abgerechnet</span> — nach dem Genehmigen
+                          werden die Stunden mit dem nächsten Lohn ausbezahlt.
                         </p>
                       )}
                       {lang && (

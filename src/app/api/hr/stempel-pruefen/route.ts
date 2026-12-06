@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (error) return fehler(500, error.message);
   if (!s) return fehler(404, "Stempel nicht gefunden (inzwischen gelöscht?)");
-  if (!s.clock_out) return fehler(400, "Der Stempel läuft noch — erst das Ende setzen (per Antrag), dann prüfen.");
+  if (!s.clock_out) return fehler(400, "Der Stempel läuft noch — erst das Ende setzen (als Nachtrag), dann prüfen.");
   if (!istLangerStempel(s.clock_in as string, s.clock_out as string)) {
     return fehler(400, `Nur Stempel über ${STEMPEL_LANG_STUNDEN} Stunden werden geprüft.`);
   }

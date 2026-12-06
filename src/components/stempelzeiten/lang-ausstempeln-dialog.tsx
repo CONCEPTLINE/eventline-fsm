@@ -12,7 +12,7 @@
  *
  * Liegt der Beginn in einem abgerechneten Monat, geht Ausstempeln nicht mehr:
  * der Dialog sagt das klar und oeffnet «Stempel korrigieren» (MeldenHost,
- * lib/melden.ts; das Ende setzt die Lohnverwaltung per Antrag).
+ * lib/melden.ts; das Ende kommt als Nachtrag mit dem naechsten Lohn).
  */
 
 import { useState } from "react";
@@ -84,8 +84,8 @@ export function LangAusstempelnDialog({ frage, onAntwort }: Props) {
             <span className="font-semibold">
               {WOCHENTAG.format(new Date(frage.eintrag.clock_in))} {stempelTag(frage.eintrag.clock_in)} {stempelZeit(frage.eintrag.clock_in)}
             </span>{" "}
-            läuft noch, der Monat ist aber schon abgerechnet. Ausstempeln geht hier nicht mehr — das Ende setzt die
-            Lohnverwaltung per Antrag.
+            läuft noch, der Monat ist aber schon abgerechnet. Ausstempeln geht hier nicht mehr — das Ende wird
+            als Nachtrag gesetzt und mit dem nächsten Lohn ausbezahlt.
           </p>
           <p className="text-sm text-muted-foreground">
             Melde die richtige Endzeit mit «Stempel korrigieren».

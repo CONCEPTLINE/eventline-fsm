@@ -102,7 +102,7 @@ export async function stempelAntwort(admin: SupabaseClient, a: MonatsAnfrage): P
       ladeAlleSeiten<AenderungZeile>(
         (x, y) => admin.from("lohn_aenderungen")
           .select("profile_id, occurred_at, alt_in:alt->>clock_in, alt_out:alt->>clock_out, neu_in:neu->>clock_in, neu_out:neu->>clock_out")
-          .eq("tabelle", "time_entries").in("quelle", ["antrag", "notweg"]).in("profile_id", teil)
+          .eq("tabelle", "time_entries").in("quelle", ["antrag", "notweg", "nachtrag"]).in("profile_id", teil)
           .gte("occurred_at", utcVor(a.von)).order("id").range(x, y),
         "Stempel-Änderungen",
       ),

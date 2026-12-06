@@ -106,11 +106,11 @@ describe("stempelMeldung", () => {
   it("lang, Antrag, löschen, Ticket", () => {
     expect(stempelMeldung(LANG)).toBe(`Dieser Stempel dauert über ${LANG_STUNDEN} Stunden — bitte die Endzeit prüfen. Stimmt sie, braucht es eine Begründung.`);
     expect(stempelMeldung(ANTRAG)).toBe(
-      "Der Monat ist schon abgerechnet (ab 10.09.2026) — Stempel ändern geht nur noch per Antrag über die Lohnverwaltung. Bitte Ticket «Stempel-Änderung» erfassen.",
+      "Der Monat ist schon abgerechnet (ab 10.09.2026) — Stempel ändern geht nur noch als Nachtrag über die Lohnverwaltung (mit dem nächsten Lohn ausbezahlt). Bitte Ticket «Stempel-Änderung» erfassen.",
     );
     expect(stempelMeldung(ANTRAG, { person: "Lara Steiner" })).not.toContain("Ticket");
-    expect(stempelMeldung(LOESCHEN)).toContain("nur die Lohnverwaltung per Antrag");
-    expect(stempelMeldung(TICKET)).toBe("Monat abgerechnet — nur die Lohnverwaltung per Antrag.");
+    expect(stempelMeldung(LOESCHEN)).toContain("nur die Lohnverwaltung (als Nachtrag)");
+    expect(stempelMeldung(TICKET)).toBe("Monat abgerechnet — nur die Lohnverwaltung (als Nachtrag).");
   });
   it("RLS: gesperrt nur, wenn der Zeitpunkt gesperrt ist", () => {
     expect(stempelMeldung(RLS, { zeitpunkt: "2026-01-10T08:00:00Z" })).toContain(TIME_ENTRY_LOCK_MESSAGE);
@@ -125,7 +125,7 @@ describe("stempelMeldung", () => {
   });
   it("Ende in gesperrtem Monat", () => {
     expect(endeGesperrtMeldung("2026-09-28T05:30:00Z", JETZT)).toBe(
-      "Monat abgerechnet — dein Stempel seit 28.09. 07:30 lässt sich nicht mehr ausstempeln. Das Ende setzt die Lohnverwaltung per Antrag: bitte Ticket «Stempel-Änderung» mit der Endzeit erfassen.",
+      "Monat abgerechnet — dein Stempel seit 28.09. 07:30 lässt sich nicht mehr ausstempeln. Das Ende setzt die Lohnverwaltung als Nachtrag (mit dem nächsten Lohn ausbezahlt): bitte Ticket «Stempel-Änderung» mit der Endzeit erfassen.",
     );
   });
 });

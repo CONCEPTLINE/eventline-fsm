@@ -144,7 +144,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       continue;
     }
     if (locked) {
-      errors.push(`${tag}: Monat abgerechnet — kein Auto-Stempel (nur die Lohnverwaltung per Antrag).`);
+      errors.push(`${tag}: Monat abgerechnet — kein Auto-Stempel (nur die Lohnverwaltung als Nachtrag).`);
       skipped++;
       continue;
     }

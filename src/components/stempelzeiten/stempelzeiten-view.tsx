@@ -438,7 +438,7 @@ export function StempelzeitenView({ tabs }: { tabs?: React.ReactNode } = {}) {
   // so kann HR/Team-Leitung ebenfalls per Rechte-Matrix Zugriff bekommen ohne
   // Voll-Admin zu sein. Admin ist implizit durch (hasPermission-Bypass).
   const canSeeAll = can("stempelzeiten:see-all");
-  // Lohnverwaltung: abgerechnete Monate per Antrag (Phase 4).
+  // Lohnverwaltung: abgerechnete Monate als Nachtrag (Migration 404).
   const lohnRecht = can("lohn:manage");
   const [antragZiel, setAntragZiel] = useState<AntragZiel | null>(null);
   const [ownEntries, setOwnEntries] = useState<OwnEntry[]>([]);
@@ -1056,13 +1056,13 @@ export function StempelzeitenView({ tabs }: { tabs?: React.ReactNode } = {}) {
     const { error, count } = await supabase.from("time_entries").delete({ count: "exact" }).eq("id", id);
     if (error) {
       toast.error(await stempelFehlerText(supabase, error, { zeitpunkt: clockIn, ticketHinweis: !lohnRecht, sonst: `Eintrag konnte nicht gelöscht werden: ${error.message}` }));
-      // Sperr-Trigger meldet «nur per Antrag» (Client-Uhr hinkt der Sperre nach): Lohnverwaltung → Antrag.
+      // Sperr-Trigger meldet «nur per Antrag» (Client-Uhr hinkt der Sperre nach): Lohnverwaltung → Nachtrag-Dialog.
       if (lohnRecht && stempelFehlerArt(error) === "antrag") setAntragZiel({ op: "delete", stempel: antragStempel(zeile), personName: zeile.userName ?? viewedName(zeile) });
       return;
     }
     // RLS filtert still (Recht entzogen, inzwischen gesperrt, anderswo geloescht).
     if (!count) {
-      toast.error(isTimeEntryLocked(clockIn) ? `${TIME_ENTRY_LOCK_MESSAGE} — nur per Antrag über die Lohnverwaltung` : "Eintrag konnte nicht gelöscht werden — kein Löschrecht oder bereits gelöscht");
+      toast.error(isTimeEntryLocked(clockIn) ? `${TIME_ENTRY_LOCK_MESSAGE} — als Nachtrag über die Lohnverwaltung` : "Eintrag konnte nicht gelöscht werden — kein Löschrecht oder bereits gelöscht");
       load();
       return;
     }
@@ -1674,7 +1674,7 @@ function EntryCard({
    *  Eintraege macht keinen Sinn, das Ticket landet immer auf created_by). */
   isOwn: boolean;
   canCreateTicket: boolean;
-  /** Lohnrecht: abgerechnete Zeilen per Antrag aendern/loeschen. */
+  /** Lohnrecht: abgerechnete Zeilen als Nachtrag aendern/loeschen. */
   lohnRecht: boolean;
   onAntrag: (op: "update" | "delete") => void;
   onDelete: () => void;
@@ -1775,9 +1775,9 @@ function EntryCard({
             ? "text-muted-foreground/25 cursor-not-allowed"
             : "text-muted-foreground/40 hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
           }`}
-          aria-label={perAntrag ? "Eintrag per Antrag ändern" : "Eintrag korrigieren"}
+          aria-label={perAntrag ? "Eintrag als Nachtrag ändern" : "Eintrag korrigieren"}
           data-tooltip={perAntrag
-            ? "Ändern — Monat abgerechnet, nur per Antrag (Vier Augen)"
+            ? "Ändern — Monat abgerechnet, als Nachtrag (nächster Lohn)"
             : locked ? TIME_ENTRY_LOCK_MESSAGE : "Stempel korrigieren — Zeiten sind vorbelegt"}
           data-tooltip-align="end"
         >
@@ -1792,8 +1792,8 @@ function EntryCard({
           ? "text-muted-foreground/25 cursor-not-allowed"
           : "text-muted-foreground/40 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
         }`}
-        aria-label={perAntrag ? "Eintrag per Antrag löschen" : "Eintrag löschen"}
-        data-tooltip={perAntrag ? "Löschen — Monat abgerechnet, nur per Antrag (Vier Augen)" : locked ? TIME_ENTRY_LOCK_MESSAGE : undefined}
+        aria-label={perAntrag ? "Eintrag als Nachtrag löschen" : "Eintrag löschen"}
+        data-tooltip={perAntrag ? "Löschen — Monat abgerechnet, als Nachtrag (nächster Lohn)" : locked ? TIME_ENTRY_LOCK_MESSAGE : undefined}
         data-tooltip-align="end"
       >
         <Trash2 className="h-3.5 w-3.5" />
