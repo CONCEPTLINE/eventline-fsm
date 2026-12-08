@@ -61,10 +61,9 @@ export async function POST(
     return NextResponse.json({ success: true, email: profile.email });
   }
 
-  // Self-Healing: auth.users-Row fehlt (orphan profile). Profil loeschen,
-  // Auth-User neu anlegen, Setup-Mail nochmal versuchen. FK-Cascades sind
-  // im Schema vorhanden (016_protect_data: assigned_to/profile_id ON
-  // DELETE SET NULL, notifications ON DELETE CASCADE).
+  // Self-Healing: auth.users-Row fehlt (orphan profile). Login mit DERSELBEN ID neu
+  // anlegen — das Profil bleibt stehen (jede Profil-ID gibt es genau einmal und für
+  // immer, Migration 406; früher: Profil gelöscht, Person bekam eine neue ID).
   const isOrphan = result.error?.includes("user_not_found")
     || result.error?.includes("\"code\":404");
   if (!isOrphan) {
@@ -77,21 +76,13 @@ export async function POST(
 
   logError("admin.users.reset-password.orphan-detected", { profileId: id }, { email: profile.email });
 
-  const { error: delErr } = await admin.from("profiles").delete().eq("id", id);
-  if (delErr) {
-    logError("admin.users.reset-password.orphan-delete", delErr, { email: profile.email });
-    return NextResponse.json(
-      { success: false, error: `Verwaistes Profil konnte nicht aufgeraeumt werden: ${delErr.message}` },
-      { status: 500 },
-    );
-  }
-
   const created = await createAuthUser({
     supabaseUrl,
     serviceKey,
     email: profile.email,
     fullName,
     role,
+    id,
   });
   if (!created.success) {
     logError("admin.users.reset-password.recreate", { error: created.error }, { email: profile.email });

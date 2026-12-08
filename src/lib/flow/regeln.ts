@@ -677,3 +677,43 @@ export function dekodierePdf(b64: string, sha256: string): { ok: true; pdf: Uint
   if (sha256Hex(pdf) !== sha256) return fehler("sha256_abweichend", "Prüfsumme der PDF passt nicht zum Ausweis.", 422);
   return { ok: true, pdf };
 }
+
+// ---------------------------------------------------------------------------
+// Profile (POST /api/flow/profile, aud «erp-profile», Migration 406)
+// ---------------------------------------------------------------------------
+
+export interface ProfilAusgabe {
+  erp_profil_id: string;
+  /** Voller Name wie im ERP (das ERP kennt Vor- und Nachname nicht getrennt). */
+  name: string;
+  /** «YYYY-MM-DD» oder null, wenn im ERP nicht erfasst. */
+  geburtsdatum: string | null;
+  /** false = deaktiviert (archiviert); die ID bleibt für immer dieselbe. */
+  aktiv: boolean;
+}
+
+/** Nachname zum Sortieren: letztes Wort des Namens. */
+const sortierName = (name: string): string => {
+  const teile = name.trim().split(/\s+/);
+  return `${teile[teile.length - 1] ?? ""} ${name}`.toLocaleLowerCase("de-CH");
+};
+
+/**
+ * Vertrag der Profil-Liste für die Verknüpfung in LINERA flow: nur interne
+ * Personen (keine Partner-/Lieferanten-Zugänge), auch deaktivierte; sortiert
+ * nach Nachname (letztes Wort), dann ganzer Name, dann ID. Keine weiteren Daten.
+ */
+export function profileAusZeilen(
+  zeilen: { id: string; full_name: string | null; role: string | null; is_active: boolean | null; birthdate: string | null }[],
+): { profile: ProfilAusgabe[] } {
+  const profile = zeilen
+    .filter((z) => istIntern(z.role) && (z.full_name ?? "").trim() !== "")
+    .map((z) => ({
+      erp_profil_id: z.id.toLowerCase(),
+      name: (z.full_name as string).trim(),
+      geburtsdatum: z.birthdate && /^\d{4}-\d{2}-\d{2}/.test(z.birthdate) ? z.birthdate.slice(0, 10) : null,
+      aktiv: z.is_active === true,
+    }))
+    .sort((a, b) => sortierName(a.name).localeCompare(sortierName(b.name), "de-CH") || a.erp_profil_id.localeCompare(b.erp_profil_id));
+  return { profile };
+}

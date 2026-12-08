@@ -342,3 +342,21 @@ describe("Abwesenheiten und Arztzeugnis (/abwesenheiten, /arztzeugnis)", () => {
     expect(mimeAusEndung("a/b/1")).toBe("application/octet-stream");
   });
 });
+
+describe("profileAusZeilen (POST /api/flow/profile)", () => {
+  it("nur interne, auch deaktivierte, sortiert nach Nachname, ohne weitere Felder", async () => {
+    const { profileAusZeilen } = await import("./regeln");
+    const r = profileAusZeilen([
+      { id: "B0000000-0000-4000-8000-000000000002", full_name: "Anna Zeller", role: "techniker", is_active: true, birthdate: "1999-04-03" },
+      { id: "a0000000-0000-4000-8000-000000000001", full_name: "Max Muster", role: "admin", is_active: false, birthdate: null },
+      { id: "c0000000-0000-4000-8000-000000000003", full_name: "Peter Partner", role: "partner", is_active: true, birthdate: null },
+      { id: "d0000000-0000-4000-8000-000000000004", full_name: "  ", role: "techniker", is_active: true, birthdate: null },
+    ]);
+    expect(r).toEqual({
+      profile: [
+        { erp_profil_id: "a0000000-0000-4000-8000-000000000001", name: "Max Muster", geburtsdatum: null, aktiv: false },
+        { erp_profil_id: "b0000000-0000-4000-8000-000000000002", name: "Anna Zeller", geburtsdatum: "1999-04-03", aktiv: true },
+      ],
+    });
+  });
+});

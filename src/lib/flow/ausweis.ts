@@ -31,6 +31,7 @@ export const FLOW_AUDS = [
   "erp-abwesenheiten",
   "erp-arztzeugnis",
   "erp-antworten",
+  "erp-profile",
 ] as const;
 export type FlowAud = (typeof FLOW_AUDS)[number];
 

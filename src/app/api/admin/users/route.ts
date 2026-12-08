@@ -157,6 +157,8 @@ export async function createAuthUser(opts: {
   fullName: string;
   role: string;
   birthdate?: string | null;
+  /** Bestehende Profil-ID wiederverwenden (Login neu anlegen, ID bleibt — Migration 406). */
+  id?: string;
 }): Promise<{ success: true; userId: string } | { success: false; error: string; debug?: unknown }> {
   const { supabaseUrl, serviceKey, email, fullName, role } = opts;
   // bcrypt cap't bei 72 Bytes — laenger schickt Supabase Auth direkt mit
@@ -172,6 +174,7 @@ export async function createAuthUser(opts: {
       Authorization: `Bearer ${serviceKey}`,
     },
     body: JSON.stringify({
+      ...(opts.id ? { id: opts.id } : {}),
       email,
       password: tempPassword,
       email_confirm: true,
@@ -199,6 +202,17 @@ export async function createAuthUser(opts: {
   }
 
   const created = await authRes.json() as { id: string; email: string };
+
+  // Die Profil-ID ist für immer dieselbe: hat Supabase eine andere vergeben, den neuen
+  // Login sofort wieder entfernen statt der Person eine zweite ID zu geben.
+  if (opts.id && created.id !== opts.id) {
+    await fetch(`${supabaseUrl}/auth/v1/admin/users/${created.id}`, {
+      method: "DELETE",
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    });
+    logError("admin.users.create.id-abweichend", { erwartet: opts.id, erhalten: created.id }, { email });
+    return { success: false, error: "Login konnte nicht mit der bisherigen ID angelegt werden" };
+  }
 
   // Profil idempotent nachschaerfen falls der Trigger die Rolle nicht
   // uebernommen hat. Bei Fehler den Auth-User wieder loeschen.

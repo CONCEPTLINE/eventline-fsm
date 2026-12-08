@@ -20,6 +20,7 @@ import {
   mimeAusEndung,
   monatText,
   nachtraeglichGeaendert,
+  profileAusZeilen,
   vergleichAusMomentaufnahme,
   sha256Hex,
   zaehleUeberlappungen,
@@ -463,4 +464,18 @@ export async function antwortenAntwort(admin: SupabaseClient, a: AntwortenAnfrag
   }
   const body = antwortenAusZeilen(a, zeilen);
   return { ok: true, body, geliefert: new Set(body.antworten.map((x) => x.profil_id)).size };
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/flow/profile
+// ---------------------------------------------------------------------------
+type ProfilZeileDb = { id: string; full_name: string | null; role: string | null; is_active: boolean | null; birthdate: string | null };
+
+export async function profileAntwort(admin: SupabaseClient): Promise<Ausgefuehrt> {
+  const zeilen = await ladeAlleSeiten<ProfilZeileDb>(
+    (von, bis) => admin.from("profiles").select("id, full_name, role, is_active, birthdate").order("id").range(von, bis),
+    "Profile",
+  );
+  const body = profileAusZeilen(zeilen);
+  return { ok: true, body, geliefert: body.profile.length };
 }
