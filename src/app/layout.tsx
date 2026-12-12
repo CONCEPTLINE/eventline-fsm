@@ -25,9 +25,11 @@ export const metadata: Metadata = {
     title: "EVENTLINE FSM",
     statusBarStyle: "black-translucent",
   },
+  // App- und Tab-Icon = Signet C2 (Entscheid 12.12.2026; der Schriftzug bleibt das Logo).
+  // Quelle: projects\_artifacts\eventline-marke\app-icon\bauen.cjs. ?v=c2 umgeht alte Browser-Caches.
   icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-touch-icon.png",
+    icon: [{ url: "/favicon.ico?v=c2", sizes: "any" }, { url: "/icon-192.png?v=c2", type: "image/png", sizes: "192x192" }],
+    apple: "/apple-touch-icon.png?v=c2",
   },
   formatDetection: {
     telephone: false,
